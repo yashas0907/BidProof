@@ -8,7 +8,17 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..schemas import DOC_LABELS, Analysis, CheckKind, DocType, Evidence, Finding, Requirement, Status
+from ..schemas import (
+    DOC_LABELS,
+    Analysis,
+    CheckKind,
+    DocType,
+    Evidence,
+    Finding,
+    Measure,
+    Requirement,
+    Status,
+)
 from .dates import financial_years_in, format_day, last_financial_years
 from .integrity import same_name
 from .money import format_inr
@@ -27,8 +37,9 @@ def _labels(types: list[DocType]) -> str:
     return " or ".join(DOC_LABELS[t] for t in types) or "the required evidence"
 
 
-def _finding(req: Requirement, status: Status, basis: str, why: str, used: list[Evidence], calc: str = "") -> Finding:
-    return Finding(requirement_id=req.id, status=status, basis=basis, explanation=why, computation=calc,
+def _finding(req: Requirement, status: Status, basis: str, why: str, used: list[Evidence], calc: str = "",
+             measure: Measure | None = None) -> Finding:
+    return Finding(requirement_id=req.id, status=status, basis=basis, explanation=why, computation=calc, measure=measure,
                    evidence_ids=[e.id for e in used])
 
 
@@ -127,13 +138,16 @@ def _turnover(a: Analysis, req: Requirement, evidence: list[Evidence], ai_says: 
     if any(e.notes for e in used):
         return Decision(_finding(req, Status.REVIEW, "rule", "The figures need a manual check: "
                                  + " ".join(sorted({n for e in used for n in e.notes})), used, calc))
+    gap = need - average
+    measure = Measure(unit="inr", have=round(average), need=need, have_text=f"{format_inr(round(average))} average",
+                      need_text=f"{format_inr(need)} required",
+                      gap_text=f"{format_inr(round(abs(gap)))} {'short' if gap > 0 else 'above the limit'}" if gap else "Exactly the limit")
     if average >= need:
         return Decision(_finding(req, Status.SUPPORTED, "rule", f"Average turnover of {format_inr(round(average))} "
-                                 f"meets the required {format_inr(need)}.", used, f"{calc} ≥ {format_inr(need)}"))
-    gap = need - average
+                                 f"meets the required {format_inr(need)}.", used, f"{calc} ≥ {format_inr(need)}", measure))
     return Decision(_finding(req, Status.NOT_MET, "rule", f"Average turnover of {format_inr(round(average))} is "
                              f"{format_inr(round(gap))} ({gap / need:.0%}) below the required {format_inr(need)}.",
-                             used, f"{calc} < {format_inr(need)}"))
+                             used, f"{calc} < {format_inr(need)}", measure))
 
 
 def _document(a: Analysis, req: Requirement, evidence: list[Evidence], ai_says: str) -> Decision:
@@ -155,14 +169,17 @@ def _document(a: Analysis, req: Requirement, evidence: list[Evidence], ai_says: 
     if validity and due:
         used = [*good, validity] if validity not in good else good
         calc = f"Valid until {format_day(validity.day)}; bids close {format_day(due.day)}"
+        days = abs((due.day - validity.day).days)
+        measure = Measure(unit="days", have=(validity.day - a.as_of).days, need=(due.day - a.as_of).days,
+                          have_text=f"Valid until {format_day(validity.day)}", need_text=f"Bids close {format_day(due.day)}",
+                          gap_text=f"{days} day{'s' * (days != 1)} {'short' if validity.day < due.day else 'to spare'}" if days else "Valid to the day")
         if validity.day < due.day:
-            days = (due.day - validity.day).days
             status = Status.NOT_MET if req.must_be_valid else Status.REVIEW
             return Decision(_finding(req, status, "rule", f"The {label} expires on {format_day(validity.day)}, "
                                      f"{days} day{'s' * (days != 1)} before bids close on {format_day(due.day)}.",
-                                     used, calc))
+                                     used, calc, measure))
         return Decision(_finding(req, Status.SUPPORTED, "rule", f"The {label} was found and is valid past the bid "
-                                 "closing date.", used, calc))
+                                 "closing date.", used, calc, measure))
     if req.must_be_valid and good[0].doc_type in EXPIRING:
         gap = "its expiry date was not found" if not validity else "the tender's closing date was not found"
         return Decision(_finding(req, Status.REVIEW, "rule", f"The {label} was found, but {gap}, so its validity "

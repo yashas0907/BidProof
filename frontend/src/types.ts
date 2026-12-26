@@ -20,8 +20,10 @@ export interface Evidence { id: string; document_id: string; kind: string; label
 export interface Ambiguity {
   requirement_id: string; phrases: string[]; explanation: string; question: string; resolved: boolean; definition: Citation | null
 }
+/** What a rule compared. Days are counted from the day the check is judged as of. */
+export interface Measure { unit: 'inr' | 'days'; have: number; need: number; have_text: string; need_text: string; gap_text: string }
 export interface Finding {
-  requirement_id: string; status: Status; basis: 'rule' | 'rule_and_ai' | 'ai' | 'none'; explanation: string; computation: string
+  requirement_id: string; status: Status; basis: 'rule' | 'rule_and_ai' | 'ai' | 'none'; explanation: string; computation: string; measure: Measure | null
   evidence_ids: string[]; ai_rationale: string; overruled: boolean; searched_for: string[]
 }
 export interface IntegrityCheck { id: string; title: string; outcome: 'pass' | 'warn' | 'fail'; detail: string }
@@ -39,7 +41,7 @@ export interface TraceEvent {
 }
 export interface Analysis {
   id: string; created_at: string; as_of: string; label: string; mode: 'live' | 'recorded'; recorded_on: string | null
-  synthetic: boolean; status: 'queued' | 'running' | 'completed' | 'partial' | 'failed'; error: string | null
+  synthetic: boolean; status: 'queued' | 'running' | 'completed' | 'partial' | 'failed'; error: string | null; activity: string
   models_used: string[]; model_calls: number; documents: Doc[]; tender_title: string; tender_number: string; authority: string
   estimated_value: string; vendor_name: string; key_dates: KeyDate[]; requirements: Requirement[]; evidence: Evidence[]
   rejected_citations: Citation[]; ambiguities: Ambiguity[]; coverage: { total: number; unmapped: Citation[] }; findings: Finding[]

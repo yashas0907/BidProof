@@ -254,12 +254,23 @@ class Ambiguity(BaseModel):
     definition: Citation | None = None
 
 
+class Measure(BaseModel):
+    """What a rule compared, as numbers, so that the interface can draw the gap to scale."""
+    unit: Literal["inr", "days"] = Field(description="Days are counted from the day the check is judged as of")
+    have: int
+    need: int
+    have_text: str
+    need_text: str
+    gap_text: str
+
+
 class Finding(BaseModel):
     requirement_id: str
     status: Status = Status.PENDING
     basis: Literal["rule", "rule_and_ai", "ai", "none"] = "none"
     explanation: str = ""
     computation: str = ""
+    measure: Measure | None = None
     evidence_ids: list[str] = []
     ai_rationale: str = ""
     overruled: bool = Field(default=False, description="The agent proposed a pass and the rules refused it")
@@ -332,6 +343,7 @@ class Analysis(BaseModel):
     synthetic: bool = False
     status: Literal["queued", "running", "completed", "partial", "failed"] = "queued"
     error: str | None = None
+    activity: str = Field(default="", description="What the run is doing at this moment, while it waits for a result")
     models_used: list[str] = []
     model_calls: int = 0
     documents: list[Document] = []

@@ -30,7 +30,7 @@ export const runSample = (scenario: string, mode: 'live' | 'recorded') =>
   call<{ id: string }>('/samples/run', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, mode }),
   })
-export const pageUrl = (id: string, doc: string, page: number) => `/api/analyses/${id}/documents/${doc}/pages/${page}.png`
+export const pageUrl = (id: string, doc: string, page: number, small = false) => `/api/analyses/${id}/documents/${doc}/pages/${page}.png${small ? '?small=true' : ''}`
 
 async function fetchFile(path: string): Promise<{ blob: Blob; name: string }> {
   let response: Response
@@ -48,7 +48,7 @@ export const getSampleFile = async (path: string) => {
 export function validateFile(file: File) {
   const form = new FormData()
   form.append('file', file)
-  return call<{ pages: number; unreadable_pages: number[] }>('/validate', { method: 'POST', body: form })
+  return call<{ pages: number; unreadable_pages: number[]; preview: string }>('/validate', { method: 'POST', body: form })
 }
 
 /** Uses XMLHttpRequest because fetch cannot report upload progress. */

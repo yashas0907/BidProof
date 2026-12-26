@@ -1,70 +1,147 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/anek-latin';
-@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource-variable/anek-latin/wdth.css';
+@import '@fontsource/tiro-devanagari-hindi/latin-400.css';
+@import '@fontsource/tiro-devanagari-hindi/latin-ext-400.css';
 
-/* Blue ink, white paper, a grey desk. Yellow has one job: marking a verified quotation. */
+/* Anek Latin, cut down by tools/make_fonts.py. The full files stand behind it and load only if a page needs a rare letter. */
+@font-face {
+  font-family: 'Anek Cut'; font-style: normal; font-display: swap; font-weight: 400 800; font-stretch: 75% 100%;
+  src: url(./fonts/anek-latin.woff2) format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Anek Cut'; font-style: normal; font-display: swap; font-weight: 400 800; font-stretch: 75% 100%;
+  src: url(./fonts/anek-rupee.woff2) format('woff2'); unicode-range: U+20B9;
+}
+
+/*
+  The system in four rules. docs/DESIGN.md explains them.
+  1. The desk is ink blue. Documents lie on it. Conclusions are written on paper.
+  2. Yellow has one job: proof. It marks words that were found on a real page, runs on as the line, and fills a clause as far as the proof reaches.
+  3. Two voices. Anek is BidProof speaking. Tiro is a document speaking.
+  4. Red, amber, violet and green only ever mean a result.
+*/
 @theme {
-  --font-sans: 'Anek Latin Variable', 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', Consolas, monospace;
-  --color-ink: #111a2c;
-  --color-soft: #475267;
-  --color-line: #d3dae3;
-  --color-desk: #edf0f4;
-  --color-paper: #ffffff;
-  --color-stamp: #1d3fb8;
-  --color-stamp-deep: #15308f;
-  --color-stamp-tint: #e8edfb;
-  --color-mark: #ffe53b;
-  --color-ok: #14663f;
-  --color-ok-tint: #e1f2e8;
+  --font-sans: 'Anek Cut', 'Anek Latin Variable', 'Segoe UI', sans-serif;
+  --font-doc: 'Tiro Devanagari Hindi', 'Times New Roman', 'Noto Serif', serif;
+  --color-desk: #14246b;
+  --color-desk-deep: #0d1a54;
+  --color-desk-line: #5667b3;
+  --color-desk-soft: #cbd3f5;
+  --color-paper: #f3f2ec;
+  --color-sheet: #ffffff;
+  --color-ink: #10193a;
+  --color-soft: #4b5370;
+  --color-line: #d8d6ca;
+  --color-stamp: #2341c4;
+  --color-stamp-deep: #182f98;
+  --color-stamp-tint: #e8ecfb;
+  --color-mark: #ffe433;
+  --color-ok: #12653d;
+  --color-ok-tint: #dff1e6;
+  --color-ok-lit: #83e3ad;
   --color-bad: #b3231c;
-  --color-bad-tint: #fbe8e6;
-  --color-gap: #8f4700;
-  --color-gap-tint: #fdeedb;
+  --color-bad-tint: #fbe6e4;
+  --color-bad-lit: #ff7a6c;
+  --color-gap: #8a4500;
+  --color-gap-tint: #fdecd6;
+  --color-gap-lit: #ffc47d;
   --color-ask: #5b3fa6;
-  --color-ask-tint: #eeeafa;
-  --radius-panel: 10px;
-  --radius-control: 7px;
+  --color-ask-tint: #ece7fa;
+  --color-ask-lit: #cfc0ff;
+  --radius-sheet: 5px;
+  --radius-control: 8px;
+  --shadow-sheet: 0 1px 1px rgb(5 12 45 / 0.25), 0 18px 36px -18px rgb(5 12 45 / 0.7);
+  --shadow-slip: 0 1px 2px rgb(16 25 58 / 0.14);
   --ease-pen: cubic-bezier(0.16, 1, 0.3, 1);
+  --breakpoint-xs: 26rem;
 }
 
 @layer base {
-  html { background: var(--color-desk); color: var(--color-ink); scrollbar-color: #a9b4c2 transparent; }
-  body { font-size: 1.0625rem; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+  html { background: var(--color-paper); color: var(--color-ink); scrollbar-color: #a7abc0 transparent; -webkit-text-size-adjust: 100%; }
+  body { font-size: 1.0625rem; line-height: 1.48; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-mark); color: var(--color-ink); }
-  :focus-visible { outline: 2.5px solid var(--color-stamp); outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 3px solid var(--color-stamp); outline-offset: 2px; border-radius: 4px; }
+  .on-desk :focus-visible, .on-desk:focus-visible { outline-color: #fff; }
+  .on-desk .sheet :focus-visible { outline-color: var(--color-stamp); }
   .grid > * { min-width: 0; } /* long words wrap or shorten inside their column and never widen the page */
   a { text-underline-offset: 3px; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
 }
 
+/* Layout */
+@utility wrap { width: 100%; max-width: 88rem; margin-inline: auto; padding-inline: 1rem; @media (width >= 40rem) { padding-inline: 1.75rem; } @media (width >= 80rem) { padding-inline: 2.5rem; } }
+/* The home page columns: with these shares, the gap between the two papers lies exactly above the point the proof reaches. */
+@utility hero-cols { @media (width >= 64rem) { grid-template-columns: 56.15fr 5.33fr 38.52fr; } }
+@utility sheet { background: var(--color-sheet); color: var(--color-ink); border-radius: var(--radius-sheet); }
+@utility on-desk { background: var(--color-desk); color: #fff; }
+
+/* Type. Narrow and heavy for decisions, narrow and firm for headings, normal width for reading. */
+@utility display { font-stretch: 78%; font-weight: 780; letter-spacing: -0.012em; line-height: 0.94; }
+@utility heading { font-stretch: 84%; font-weight: 720; letter-spacing: -0.006em; line-height: 1.08; }
+@utility doc { font-family: var(--font-doc); font-weight: 400; letter-spacing: 0; }
+
 @utility btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.35rem 1.1rem;
-  border-radius: var(--radius-control); font-weight: 600; transition: background-color 160ms, border-color 160ms, color 160ms, transform 120ms;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 1.15rem;
+  border-radius: var(--radius-control); font-weight: 640; line-height: 1.2; transition: background-color 160ms, border-color 160ms, color 160ms, transform 120ms;
   &:active:not(:disabled) { transform: translateY(1px); }
 }
 @utility btn-primary {
   background: var(--color-stamp); color: #fff;
   &:hover:not(:disabled) { background: var(--color-stamp-deep); }
-  &:disabled { background: #c4ccd8; color: #45505f; }
+  &:disabled { background: #c9cbd6; color: #474d63; }
 }
 @utility btn-quiet {
-  background: #fff; border: 1px solid #aab5c4; color: var(--color-ink);
+  background: #fff; border: 1px solid #a9acbb; color: var(--color-ink);
   &:hover:not(:disabled) { border-color: var(--color-stamp); color: var(--color-stamp); }
-  &:disabled { color: #6b7686; }
+  &:disabled { color: #636a80; }
 }
-@utility panel { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-panel); }
+@utility btn-light {
+  background: #fff; color: var(--color-desk);
+  &:hover:not(:disabled) { background: #dde3fb; }
+  &:disabled { background: #6a78b8; color: #fff; }
+}
+@utility btn-ghost {
+  border: 1px solid #8e9cd8; color: #fff;
+  &:hover:not(:disabled) { border-color: #fff; background: rgb(255 255 255 / 0.1); }
+  &:disabled { opacity: 0.6; }
+}
+@utility link { color: var(--color-stamp); font-weight: 640; text-decoration: underline; text-decoration-thickness: 1px; &:hover { color: var(--color-stamp-deep); text-decoration-thickness: 2px; } }
 
-/* The one authored motion: a highlighter stroke. It marks quotations, lands clause results, and uncovers the verdict. */
+/* The gap a rule found, drawn as missing material. */
+@utility hatch { background-image: repeating-linear-gradient(-52deg, currentColor 0 2px, transparent 2px 9px); }
+
+/* The chisel tip of a highlighter: the ends of a stroke are never square. */
+@utility chisel { --tip: 9%; clip-path: polygon(0 var(--tip), calc(100% - 0.12em) 0, 100% calc(100% - var(--tip)), 0.12em 100%); }
+
+/*
+  Motion. One idea: a highlighter marks the words, the line runs on to the result, and a pen strikes out what was wrong.
+  Nothing waits for it. Every result is on the page from the first frame.
+*/
 .stroke { transform-origin: left center; animation: stroke 420ms var(--ease-pen) both; }
 @keyframes stroke { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.stroke-slow { animation-duration: 750ms; }
+.stroke.chisel { animation-name: chisel; } /* a stroke keeps its slanted ends while it is drawn */
+@keyframes chisel { from { clip-path: polygon(0 var(--tip), 0 0, 0 calc(100% - var(--tip)), 0 100%); } }
+.draw { stroke-dasharray: 1; animation: draw 760ms var(--ease-pen) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.unroll { transform-origin: left center; animation: unroll 700ms var(--ease-pen) both; }
+@keyframes unroll { from { transform: scaleX(0); } to { transform: none; } }
+.appear { animation: appear 180ms ease-out both; }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+.lay { animation: lay 380ms var(--ease-pen) both; }
+@keyframes lay { from { opacity: 0; transform: translateY(-14px) rotate(-1.4deg); } to { opacity: 1; transform: none; } }
 .pulse { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
+.struck {
+  text-decoration: none; background: linear-gradient(var(--strike, var(--color-bad-lit)), var(--strike, var(--color-bad-lit))) 0 54% / 100% 4px no-repeat;
+  box-decoration-break: slice; animation: strike 320ms var(--ease-pen) both;
+}
+@keyframes strike { from { background-size: 0 4px; } to { background-size: 100% 4px; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 190ms; }
+
 @media (prefers-reduced-motion: reduce) {
-  .stroke, .pulse { animation: none; }
-  * { scroll-behavior: auto !important; }
+  *, ::before, ::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }

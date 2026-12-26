@@ -1,81 +1,77 @@
-import { Ban, Check, CircleAlert, Gavel, Info, OctagonMinus } from 'lucide-react'
+import { Gavel } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { plural } from '../lib'
+import { formatDay, plural } from '../lib'
 import type { Analysis, TraceEvent } from '../types'
 import { StatusIcon } from './Status'
 
-const LOOK = {
-  ok: { icon: Check, tone: 'text-ok', label: '' },
-  info: { icon: Info, tone: 'text-soft', label: '' },
-  rejected: { icon: Ban, tone: 'text-bad', label: 'Refused by a check' },
-  blocked: { icon: OctagonMinus, tone: 'text-gap', label: 'Stopped by a rule' },
-  error: { icon: CircleAlert, tone: 'text-bad', label: 'Error' },
-} as const
+const LABEL = { ok: '', info: '', rejected: 'Refused by a check', blocked: 'Stopped by a rule', error: 'Error' } as const
+/** The detail of these steps is what Gemini wrote. All other tools report a plain result. */
+const GEMINI_WROTE = new Set(['record_plan', 'identify_ambiguity'])
 
-/** Whose words the detail of a step holds. All other tools report a plain result. */
-const VOICE: Record<string, string> = { match_evidence_to_requirement: 'Check', record_plan: 'Agent', identify_ambiguity: 'Agent' }
+/** Quotation marks, unless the words bring their own. */
+export const quoted = (text: string) => (/^[“"]/.test(text) ? text : `“${text}”`)
 
-/** Keeps the two voices apart: what the agent said, and what the check or tool found. */
-export function LogEntry({ event }: { event: TraceEvent }) {
-  const { icon: Icon, tone, label } = LOOK[event.outcome]
-  const voice = VOICE[event.tool ?? ''] ?? 'Result'
-  return (
-    <li className={`grid grid-cols-[1.5rem_1fr] gap-x-3 px-5 py-3 ${event.overruled ? 'bg-bad-tint' : event.outcome === 'blocked' || event.outcome === 'rejected' ? 'bg-gap-tint' : ''}`}>
-      <span className="mt-0.5">{event.status ? <StatusIcon status={event.status} /> : <Icon size={19} strokeWidth={2.4} className={tone} aria-hidden />}</span>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <span className="font-semibold">{event.title}</span>
-          {event.tool && <span className="font-mono text-[0.8rem] text-soft">{event.tool}{event.duration_ms !== null && event.duration_ms >= 100 ? `, ${(event.duration_ms / 1000).toFixed(1)} s` : ''}</span>}
-        </div>
-        {event.overruled && <p className="flex items-center gap-1.5 font-semibold text-bad"><Gavel size={17} aria-hidden />The rules overruled the agent</p>}
-        {label && <p className={`font-semibold ${tone}`}>{label}</p>}
-        <dl className="grid max-w-[84ch] grid-cols-[3.4rem_1fr] text-soft">
-          {event.reason && <><dt className="font-semibold text-stamp">Agent</dt><dd>{event.overruled ? <del>“{event.reason}”</del> : <>“{event.reason}”</>}</dd></>}
-          {event.detail && <><dt className={`font-semibold ${voice === 'Agent' ? 'text-stamp' : 'text-ink'}`}>{voice}</dt><dd className="[overflow-wrap:anywhere]">{event.detail}</dd></>}
-        </dl>
-      </div>
-    </li>
-  )
+/** Splits a step into its two voices: what Gemini said, and what the tool or rule answered. */
+export function voices(e: TraceEvent) {
+  const own = GEMINI_WROTE.has(e.tool ?? '')
+  return { gemini: e.reason || (own ? e.detail : ''), answer: own && !e.reason ? '' : e.detail }
 }
 
+const tone = (e: TraceEvent) => (e.overruled || e.outcome === 'error' ? 'bg-bad-tint' : e.outcome === 'blocked' || e.outcome === 'rejected' ? 'bg-gap-tint' : '')
+
+/** The whole run as a two-column record. Left is always Gemini, right is always the tools and rules. */
 export function AgentLog({ a }: { a: Analysis }) {
   const [only, setOnly] = useState(false)
-  const stopped = useMemo(() => a.trace.filter((e) => e.outcome === 'rejected' || e.outcome === 'blocked'), [a.trace])
-  const calls = a.trace.filter((e) => e.actor === 'tool').length
+  const stopped = useMemo(() => a.trace.filter((e) => e.outcome === 'rejected' || e.outcome === 'blocked' || e.overruled), [a.trace])
+  const refused = stopped.filter((e) => !e.overruled).length
   const overruled = a.findings.filter((f) => f.overruled).length
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-      <section className="panel order-2 overflow-hidden pt-4 lg:order-1" aria-labelledby="log">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 pb-3">
-          <h2 id="log" className="text-xl font-bold">What the agent did</h2>
-          {stopped.length > 0 && (
-            <label className="-my-2 flex min-h-11 cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} className="size-4 accent-stamp" />Only refused steps
-            </label>
-          )}
-        </div>
-        <ol className="divide-y divide-line">{(only ? stopped : a.trace).map((e) => <LogEntry key={e.seq} event={e} />)}</ol>
-      </section>
-      <aside className="panel order-1 p-5 lg:sticky lg:top-4 lg:order-2">
-        <h2 className="text-xl font-bold">Run details</h2>
-        <dl className="mt-3 space-y-3">
-          <Fact name="Tool calls" value={String(calls)} />
-          <Fact name="Refused or stopped" value={stopped.length ? `${stopped.length}. The agent had to correct itself.` : 'None'} />
-          <Fact name="Agent overruled by rules" value={overruled ? plural(overruled, 'clause') : 'Never'} />
-          <Fact name="Invented quotations" value={a.rejected_citations.length ? `${a.rejected_citations.length} caught and dropped` : 'None found'} />
-          <Fact name={a.mode === 'recorded' ? 'Recorded model answers' : 'Model requests'} value={`${a.model_calls}, by ${a.models_used.join(', ') || 'no model'}`} />
-        </dl>
-        {a.plan.length > 0 && (
-          <>
-            <h3 className="mt-5 font-semibold">The agent’s plan</h3>
-            <ol className="mt-1 list-decimal space-y-1 pl-5 text-soft">{a.plan.map((s, i) => <li key={i}>{s.goal}</li>)}</ol>
-          </>
-        )}
-      </aside>
+    <div className="wrap pb-16 pt-9">
+      <h1 className="display text-[clamp(2.3rem,4.2vw,3.7rem)]">What the agent did</h1>
+      <p className="mt-2 max-w-[70ch] text-lg text-soft">Gemini chooses each step and says why. The tools do the work, and fixed rules can refuse a step or overrule a reading.</p>
+      <dl className="mt-6 grid gap-x-8 gap-y-4 border-y border-line py-5 xs:grid-cols-2 lg:grid-cols-5">
+        <Fact name="Tool calls" value={String(a.trace.filter((e) => e.actor === 'tool').length)} />
+        <Fact name="Refused or stopped" value={refused ? `${refused}, then corrected` : 'None'} />
+        <Fact name="Gemini overruled" value={overruled ? `On ${plural(overruled, 'clause')}` : 'Never'} />
+        <Fact name="Invented quotations" value={a.rejected_citations.length ? `${a.rejected_citations.length} caught and dropped` : 'None found'} />
+        <Fact name={a.mode === 'recorded' ? 'Recorded model answers' : 'Model requests'} value={`${a.model_calls}, by ${a.models_used.join(', ') || 'no model'}${a.recorded_on ? `, on ${formatDay(a.recorded_on)}` : ''}`} />
+      </dl>
+      {a.plan.length > 0 && (
+        <details className="border-b border-line">
+          <summary className="flex min-h-12 cursor-pointer items-center font-[660] text-stamp hover:underline">The plan Gemini wrote before it started</summary>
+          <ol className="list-decimal space-y-1 pb-5 pl-6">{a.plan.map((s, i) => <li key={i}>{s.goal}</li>)}</ol>
+        </details>
+      )}
+      {stopped.length > 0 && (
+        <label className="mt-4 flex min-h-11 w-fit cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} className="size-5 accent-stamp" />Only where a rule stepped in
+        </label>
+      )}
+      <div aria-hidden className="on-desk mt-3 hidden grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.25fr)] gap-x-5 rounded-t-sheet px-4 py-2.5 font-[700] md:grid"><span /><span>Gemini says</span><span>The tools and rules answer</span></div>
+      <ol className="sheet divide-y divide-line shadow-slip md:rounded-t-none">
+        {(only ? stopped : a.trace).map((e) => {
+          const { gemini, answer } = voices(e)
+          return (
+            <li key={e.seq} className={`grid gap-x-5 gap-y-2 px-4 py-3.5 md:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.25fr)] ${tone(e)}`}>
+              <span className="heading text-[1.15rem] text-soft max-md:hidden">{e.seq}</span>
+              <div>
+                {gemini ? <p>{e.overruled ? <del className="struck [--strike:var(--color-bad)]">{quoted(gemini)}</del> : quoted(gemini)}</p> : <p className="text-soft max-md:hidden">No model was involved.</p>}
+                {e.tool && <p className="mt-1 text-[0.95rem] text-soft">Called <code className="font-sans font-[600]">{e.tool.replaceAll('_', ' ')}</code>{e.duration_ms !== null && e.duration_ms >= 100 && `, ${(e.duration_ms / 1000).toFixed(1)} s`}</p>}
+              </div>
+              <div className="max-md:border-t max-md:border-line max-md:pt-2">
+                <p className="flex items-start gap-2 font-[680]">{e.status && <span className="mt-0.5"><StatusIcon status={e.status} /></span>}{e.title}</p>
+                {e.overruled && <p className="mt-0.5 flex items-center gap-1.5 font-[700] text-bad"><Gavel size={17} aria-hidden />The rule overruled Gemini</p>}
+                {LABEL[e.outcome] && <p className={`font-[680] ${e.outcome === 'error' ? 'text-bad' : 'text-gap'}`}>{LABEL[e.outcome]}</p>}
+                {answer && <p className="mt-0.5 [overflow-wrap:anywhere]">{answer}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }
 
 function Fact({ name, value }: { name: string; value: string }) {
-  return <div><dt className="text-[0.95rem] text-soft">{name}</dt><dd className="font-semibold [overflow-wrap:anywhere]">{value}</dd></div>
+  return <div><dt className="text-[0.95rem] text-soft">{name}</dt><dd className="font-[680] leading-snug [overflow-wrap:anywhere]">{value}</dd></div>
 }

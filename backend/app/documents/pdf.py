@@ -85,9 +85,9 @@ def parse_pdf(data: bytes, *, max_bytes: int, max_pages: int) -> list[PageInfo]:
             doc.close()
 
 
-def render_page(path: str | Path, page_number: int, *, width_px: int = 1400) -> bytes:
+def render_page(source: str | Path | bytes, page_number: int, *, width_px: int = 1400, kind: str = "PNG") -> bytes:
     with _LOCK:
-        doc = _open(path)
+        doc = _open(source)
         try:
             if not 1 <= page_number <= len(doc):
                 raise PdfError("That page does not exist.")
@@ -96,7 +96,7 @@ def render_page(path: str | Path, page_number: int, *, width_px: int = 1400) -> 
         finally:
             doc.close()
     buffer = io.BytesIO()
-    image.convert("RGB").save(buffer, "PNG")  # optimize=True takes three times the CPU for 1% less data
+    image.convert("RGB").save(buffer, kind)  # optimize=True takes three times the CPU for 1% less data
     return buffer.getvalue()
 
 

@@ -13,20 +13,23 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, PageTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import BaseDocTemplate, Flowable, Frame, KeepTogether, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 from ..rules.dates import format_day
-from ..schemas import Analysis, Citation, Status, Verdict
+from ..schemas import Analysis, Citation, Measure, Status, Verdict
 
 DISCLAIMER = ("Decision support only. This is not legal advice or an official eligibility decision. The tender documents and the "
               "procuring authority prevail.")
-STATUS = {Status.SUPPORTED: ("Supported", "#1B6B46"), Status.NOT_MET: ("Not met", "#B3261E"),
-          Status.MISSING: ("Evidence missing", "#A34A00"), Status.REVIEW: ("Needs review", "#6A4BA3"),
-          Status.PENDING: ("Not assessed", "#5B6470")}
-VERDICT = {Verdict.BID: ("BID", "#1B6B46"), Verdict.DONT_BID: ("DON'T BID", "#B3261E"),
-           Verdict.REVIEW: ("NEEDS HUMAN REVIEW", "#6A4BA3")}
+# The same colours as the app: ink blue for the frame, yellow only for verified quotations, and one colour for each result.
+STATUS = {Status.SUPPORTED: ("Supported", "#12653D"), Status.NOT_MET: ("Not met", "#B3231C"),
+          Status.MISSING: ("Evidence missing", "#8A4500"), Status.REVIEW: ("Needs review", "#5B3FA6"),
+          Status.PENDING: ("Not assessed", "#4B5370")}
+VERDICT = {Verdict.BID: ("BID", "#12653D"), Verdict.DONT_BID: ("DON'T BID", "#B3231C"),
+           Verdict.REVIEW: ("NEEDS HUMAN REVIEW", "#5B3FA6")}
 BASIS = {"rule": "Rule check", "rule_and_ai": "Rule check, with AI judging relevance", "ai": "AI suggestion, not confirmed by a rule", "none": "-"}
-INK, MUTED, LINE = colors.HexColor("#17202B"), colors.HexColor("#5B6470"), colors.HexColor("#CBD2DA")
+INK, MUTED, LINE = colors.HexColor("#10193A"), colors.HexColor("#4B5370"), colors.HexColor("#D8D6CA")
+DESK, MARK = colors.HexColor("#14246B"), colors.HexColor("#FFE433")
+WIDTH = 174 * mm
 
 _FONTS = Path(__file__).parent / "fonts"
 
@@ -76,42 +79,134 @@ def _drawable(value: str, font: str) -> str:
     return "".join(c if c in "\n\t" or ord(c) in glyphs else _SUBSTITUTES.get(c, "?") for c in value)
 
 
+def _hatch(canvas, x: float, y: float, w: float, h: float, color) -> None:
+    """Missing proof, drawn as slanted lines in the colour of the result."""
+    if w <= 0:
+        return
+    canvas.saveState()
+    area = canvas.beginPath()
+    area.rect(x, y, w, h)
+    canvas.clipPath(area, stroke=0)
+    canvas.setStrokeColor(color)
+    canvas.setLineWidth(1)
+    at = x - h
+    while at < x + w:
+        canvas.line(at, y, at + h, y + h)
+        at += 4
+    canvas.restoreState()
+
+
+def _stroke(canvas, x: float, y: float, w: float, h: float, status: Status, m: Measure | None) -> float:
+    """One clause as one stroke: yellow as far as the documents prove it, hatched where proof is missing. Returns where the yellow ends."""
+    share = 1.0 if status == Status.SUPPORTED else max(0.0, min(1.0, m.have / max(m.need, 1))) if m and status == Status.NOT_MET else 0.0
+    canvas.setFillColor(MARK)
+    canvas.rect(x, y, w * share, h, stroke=0, fill=1)
+    _hatch(canvas, x + w * share, y, w * (1 - share), h, colors.HexColor(STATUS[status][1]))
+    return x + w * share
+
+
+class _Tally(Flowable):
+    """The strokes of all mandatory clauses with their numbers, in tender order."""
+
+    def __init__(self, clauses: list[tuple[str, Status, Measure | None]], font: str):
+        super().__init__()
+        self.clauses, self.font, self.width, self.height = clauses, font, WIDTH, 24
+
+    def draw(self):
+        gap = 4 if len(self.clauses) < 40 else 1
+        w = min(20 * mm, (WIDTH - gap * (len(self.clauses) - 1)) / max(1, len(self.clauses)))
+        for i, (number, status, m) in enumerate(self.clauses):
+            _stroke(self.canv, i * (w + gap), 11, w, 13, status, m)
+            if w > 24:  # with many clauses the strokes stay, and the numbers go
+                self.canv.setFont(self.font, 7.5)
+                self.canv.setFillColor(MUTED)
+                self.canv.drawString(i * (w + gap), 2, _drawable(number, self.font)[:9])
+
+
+class _Gap(Flowable):
+    """The stroke of one measured clause, drawn large and to scale. Its right end is the requirement."""
+
+    def __init__(self, status: Status, m: Measure, fonts: tuple[str, str]):
+        super().__init__()
+        self.status, self.m, self.fonts, self.width, self.height = status, m, fonts, WIDTH, 36
+
+    def draw(self):
+        c, m, (regular, bold) = self.canv, self.m, self.fonts
+        short = m.have < m.need
+        end = _stroke(c, 0, 16, WIDTH, 18, self.status, m)
+        have, need, gap = (_drawable(x, bold) for x in (m.have_text, m.need_text, m.gap_text))
+        c.setFillColor(INK)
+        c.setFont(bold, 9)
+        inside = c.stringWidth(have, bold, 9) + 12 < end
+        c.drawRightString(end - 6, 22, have) if inside else c.drawString(0, 4, have)
+        c.setFont(regular, 8.5)
+        if short:
+            c.drawRightString(WIDTH, 4, need)
+            right = WIDTH - c.stringWidth(need, regular, 8.5) - 10
+        else:
+            limit = max(0.3, m.need / max(m.have, 1)) * WIDTH
+            c.rect(limit - 1, 16, 2, 18, stroke=0, fill=1)
+            c.drawRightString(max(limit, c.stringWidth(need, regular, 8.5)), 4, need)
+            right = WIDTH
+        c.setFont(bold, 10)
+        c.setFillColor(colors.HexColor(STATUS[self.status][1]))
+        c.drawRightString(right, 4, gap)
+
+
 def to_pdf(a: Analysis) -> bytes:
     regular, bold = _fonts()
     text = lambda name, **kw: ParagraphStyle(name, **{"fontName": regular, "fontSize": 9, "leading": 13, "textColor": INK, **kw})  # noqa: E731
     body, small = text("body"), text("small", fontSize=7.8, leading=11, textColor=MUTED)
-    h1 = text("h1", fontName=bold, fontSize=18, leading=24)
-    h2 = text("h2", fontName=bold, fontSize=12, leading=17, spaceBefore=12, spaceAfter=5)
+    h2 = text("h2", fontName=bold, fontSize=14, leading=19, spaceBefore=14, spaceAfter=5)
     strong = text("strong", fontName=bold)
     clean = lambda s: escape(_drawable(str(s), regular))  # noqa: E731
     p = lambda s, style=body: Paragraph(clean(s).replace("\n", "<br/>"), style)  # noqa: E731
 
+
+    def quote(c: Citation) -> str:
+        """Yellow is a promise that the words were found on that page, so any other quotation goes without it."""
+        words, source = clean(" ".join(c.quote.split())), f"<font color='#4B5370'>{clean(_source(a, c))}</font>"
+        return f"<font backColor='#FFE433'>{words}</font> {source}" if c.verified else f"“{words}” {source}, not found word for word"
+
+
     def footer(canvas, doc):
         canvas.saveState()
+        if doc.page == 1:
+            top = A4[1] - 22 * mm
+            canvas.setFillColor(DESK)
+            canvas.rect(0, top, A4[0], 22 * mm, stroke=0, fill=1)
+            canvas.setFont(bold, 15)
+            canvas.setFillColor(colors.white)
+            canvas.drawString(18 * mm, top + 8.5 * mm, "Bid")
+            x = 18 * mm + canvas.stringWidth("Bid", bold, 15) + 1.5
+            canvas.setFillColor(MARK)
+            canvas.rect(x, top + 6.7 * mm, canvas.stringWidth("Proof", bold, 15) + 6, 7.2 * mm, stroke=0, fill=1)
+            canvas.setFillColor(INK)
+            canvas.drawString(x + 3, top + 8.5 * mm, "Proof")
+            canvas.setFont(regular, 9)
+            canvas.setFillColor(colors.white)
+            canvas.drawRightString(A4[0] - 18 * mm, top + 8.7 * mm, "Bid readiness dossier")
         canvas.setFont(regular, 7)
         canvas.setFillColor(MUTED)
         canvas.drawString(18 * mm, 10 * mm, DISCLAIMER[:150])
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
         if a.synthetic:
-            canvas.setFillColor(colors.HexColor("#A34A00"))
-            canvas.drawString(18 * mm, A4[1] - 11 * mm, "SYNTHETIC SAMPLE DATA. Not a real tender or business.")
+            canvas.setFillColor(colors.HexColor("#8A4500"))
+            canvas.drawString(18 * mm, A4[1] - (28 if doc.page == 1 else 11) * mm, "SYNTHETIC SAMPLE DATA. Not a real tender or business.")
         canvas.restoreState()
 
     name, color = VERDICT[a.readiness.verdict]
     due = a.key_date("bid_submission")
     story = [
-        p("Bid readiness dossier", h1), p(a.tender_title or "Tender", strong),
-        p(" | ".join(x for x in (a.tender_number, a.authority, f"Bids close {format_day(due.day)}" if due else "") if x), small),
+        Spacer(1, 19 * mm), Paragraph(name, text("verdict", fontName=bold, fontSize=34, leading=40, textColor=colors.HexColor(color))),
+        p(a.readiness.headline + (f". Bids close {format_day(due.day)}." if due else "."), text("headline", fontSize=11.5, leading=17)), Spacer(1, 7),
+        _Tally([(r.clause or r.id, a.finding(r.id).status, a.finding(r.id).measure) for r in a.requirements if r.mandatory], regular), Spacer(1, 4),
+        p(f"{a.readiness.mandatory_supported} of {a.readiness.mandatory_total} mandatory requirements have verified support.", strong),
+        *[p(f"• {r}") for r in a.readiness.reasons], Spacer(1, 8),
+        p(a.tender_title or "Tender", strong), p(", ".join(x for x in (a.tender_number, a.authority) if x), small),
         p(f"Prepared for {a.vendor_name or 'the vendor'} on {format_day(a.as_of)}"
-          + (f". Recorded sample run from {format_day(date.fromisoformat(a.recorded_on))}" if a.mode == "recorded" else ""), small), Spacer(1, 10),
+          + (f". Recorded sample run from {format_day(date.fromisoformat(a.recorded_on))}" if a.mode == "recorded" else ""), small),
     ]
-    banner = Table([[Paragraph(name, text("v", fontName=bold, fontSize=15, leading=20, textColor=colors.white)),
-                     Paragraph(clean(a.readiness.headline), text("vh", textColor=colors.white, fontSize=10, leading=14))]],
-                   colWidths=[62 * mm, 112 * mm])
-    banner.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(color)), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 11)]))
-    story += [banner, Spacer(1, 6), *[p(f"• {r}") for r in a.readiness.reasons],
-              p(f"{a.readiness.mandatory_supported} of {a.readiness.mandatory_total} mandatory requirements have verified support.", small)]
 
     if a.actions:
         rows = [[p("Next step", strong), p("Detail", strong), p("By", strong)]]
@@ -125,11 +220,15 @@ def to_pdf(a: Analysis) -> bytes:
         lines = [[Paragraph(f"{clean(r.clause)} {clean(r.title)}" + ("" if r.mandatory else " (desirable)"), strong),
                   Paragraph(label, text(f"s{r.id}", fontName=bold, textColor=colors.HexColor(tone), alignment=2))],
                  [p(f.explanation), ""]]
-        if f.computation:
+        if f.computation and not (f.measure and f.measure.unit == "days"):  # two dates need no calculation, the stroke shows them
             lines.append([p(f"Calculation: {f.computation}"), ""])
-        lines.append([p(f"Tender: “{' '.join(r.citation.quote.split())}” ({_source(a, r.citation)})", small), ""])
+        if f.measure:
+            lines.append([_Gap(f.status, f.measure, (regular, bold)), ""])
+        if f.overruled:
+            lines.append([Paragraph(f"The rule overruled Gemini, which had said: <strike>“{clean(f.ai_rationale)}”</strike>", text(f"o{r.id}", textColor=colors.HexColor("#B3231C"))), ""])
+        lines.append([Paragraph(f"The tender asks: {quote(r.citation)}", body), ""])
         for e in (a.evidence_item(i) for i in f.evidence_ids):
-            lines.append([p(f"Evidence: “{' '.join(e.citation.quote.split())}” ({_source(a, e.citation)})", small), ""])
+            lines.append([Paragraph(f"The evidence shows: {quote(e.citation)}", body), ""])
         lines.append([p(f"Decided by: {BASIS[f.basis]}", small), ""])
         t = Table(lines, colWidths=[136 * mm, 38 * mm])
         t.setStyle(TableStyle([*[("SPAN", (0, i), (1, i)) for i in range(1, len(lines))], ("LINEBELOW", (0, -1), (-1, -1), 0.5, LINE),

@@ -1,10 +1,11 @@
-import { CircleAlert, FileCheck2, FilePlus2, FileUp, LoaderCircle, X } from 'lucide-react'
+import { ArrowRight, CircleAlert, FileCheck2, FilePlus2, FileText, LoaderCircle, Plus, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { createAnalysis, getSampleFile, getSamples, validateFile } from '../api'
+import { bend, type Tie, Ties } from '../components/Ties'
 import { plural } from '../lib'
 import type { Health } from '../types'
 
-interface Item { key: string; file: File; state: 'checking' | 'ok' | 'bad'; note: string }
+interface Item { key: string; file: File; state: 'checking' | 'ok' | 'bad'; note: string; preview?: string }
 type SetItems = React.Dispatch<React.SetStateAction<Item[]>>
 const SAMPLE = 'gaps'
 
@@ -16,10 +17,10 @@ function addFiles(files: File[], items: Item[], setItems: SetItems, max: number)
     const problem = file.size === 0 ? 'This file is empty.' : file.size > max * 1024 * 1024 ? `Larger than ${max} MB.` : ''
     setItems((list) => [...list, { key, file, state: problem ? 'bad' : 'checking', note: problem }])
     if (problem) continue
-    const settle = (state: Item['state'], note: string) => setItems((list) => list.map((i) => (i.key === key ? { ...i, state, note } : i)))
+    const settle = (change: Partial<Item>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
     validateFile(file).then(
-      (r) => settle('ok', plural(r.pages, 'page') + (r.unreadable_pages.length ? `. No readable text on page ${r.unreadable_pages.join(', ')}` : '')),
-      (e: Error) => settle('bad', e.message))
+      (r) => settle({ state: 'ok', preview: r.preview, note: plural(r.pages, 'page') + (r.unreadable_pages.length ? `. No readable text on page ${r.unreadable_pages.join(', ')}` : '') }),
+      (e: Error) => settle({ state: 'bad', note: e.message }))
   }
 }
 
@@ -67,42 +68,62 @@ export function NewAnalysis({ health }: { health: Health | null }) {
     }
   }
 
+  // The line is loose until a side holds at least one readable file.
+  const line = (side: 'tender' | 'vendor', ready: boolean): Tie => ({
+    id: `${side}-${ready}`, color: ready ? 'var(--color-mark)' : 'var(--color-desk-line)', width: ready ? 6 : 3, dashed: !ready, path: (at) => {
+      const [zone, gutter, start] = [at(side), at('gutter'), at('start')]
+      return zone && gutter && start ? bend([[side === 'tender' ? zone.right : zone.left, zone.top + 90], [gutter.x, zone.top + 90], [gutter.x, start.top]]) : null
+    },
+  })
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-4xl font-bold">Check a tender</h1>
-      <p className="mt-2 max-w-[65ch] text-lg text-soft">Add the tender and the documents you would send with your bid. PDF only, up to {max}&nbsp;MB each.</p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <button type="button" onClick={addSample} disabled={added || sample === 'busy' || progress !== null} className="btn btn-quiet">
-          {sample === 'busy' ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : added ? <FileCheck2 size={18} aria-hidden /> : <FilePlus2 size={18} aria-hidden />}
-          {sample === 'busy' ? 'Adding…' : added ? 'Sample files added' : 'Add sample files'}
-        </button>
-        <span className="text-soft">{added ? 'Confirm the note below, then start. This will be a live run.' : 'Nothing at hand? Use a fictional tender and the papers of a fictional business.'}</span>
-      </div>
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
-        <Drop title="Tender" hint="The tender document, plus any corrigendum or addendum" items={tender} setItems={setTender} max={max} />
-        <Drop title="Your documents" hint="GST, PAN, Udyam, turnover certificate, licences, work orders, declarations" items={vendor} setItems={setVendor} max={max} />
-      </div>
-      <label className="panel mt-5 flex cursor-pointer gap-3 p-4">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 size-5 shrink-0 accent-stamp" />
-        <span>
-          <span className="font-semibold">I will not upload confidential documents.</span>{' '}
-          <span className="text-soft">Text from these files goes to Google Gemini’s free service, and Google may use it to improve its products. Files are deleted from this server after {health?.retention_hours ?? 24} hours, or when you delete the check.</span>
-        </span>
-      </label>
-      {error && <p role="alert" className="mt-5 flex gap-2 rounded-control bg-bad-tint p-3 text-bad"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error}</p>}
-      <div className="mt-6 flex flex-wrap items-center gap-4">
-        <button type="button" onClick={submit} disabled={!!blocker || progress !== null} className="btn btn-primary min-h-12 px-6 text-lg">
-          {progress === null ? 'Start the check' : progress < 1 ? `Uploading ${Math.round(progress * 100)}%` : <><LoaderCircle size={19} className="animate-spin" aria-hidden />Starting…</>}
-        </button>
-        <span className="text-soft" aria-live="polite">{progress === null && blocker}</span>
+    <div className="on-desk flex-1 pb-16 pt-8">
+      <div className="wrap relative isolate">
+        <Ties ties={[line('tender', good(tender).length > 0), line('vendor', good(vendor).length > 0)]} />
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
+          <div>
+            <h1 className="display text-[clamp(2.9rem,5vw,4.2rem)]">Check a tender</h1>
+            <p className="mt-2.5 max-w-[62ch] text-lg text-desk-soft">Drop in the tender and the papers you would send with your bid. PDF only, up to {max}&nbsp;MB each.</p>
+          </div>
+          <div className="max-w-[24rem]">
+            <button type="button" onClick={addSample} disabled={added || sample === 'busy' || progress !== null} className="btn btn-ghost">
+              {sample === 'busy' ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : added ? <FileCheck2 size={18} aria-hidden /> : <FilePlus2 size={18} aria-hidden />}
+              {sample === 'busy' ? 'Adding…' : added ? 'Sample files added' : 'Add sample files'}
+            </button>
+            <p className="mt-1.5 text-[0.95rem] text-desk-soft">{added ? 'Confirm the note below, then start. This will be a live run.' : 'Nothing at hand? Use a fictional tender and business.'}</p>
+          </div>
+        </div>
+        <div className="mt-7 grid gap-y-5 lg:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
+          <Drop tie="tender" title="Tender" hint="Add any corrigendum too." usual={['Tender document', 'Corrigendum']} items={tender} setItems={setTender} max={max} />
+          <div data-tie="gutter" className="hidden self-stretch lg:block" aria-hidden />
+          <Drop tie="vendor" title="Your documents" hint="Everything you would send with the bid." usual={['GST registration', 'PAN card', 'Udyam', 'Turnover certificate', 'Licences', 'Work orders', 'ISO certificate', 'Declarations']} items={vendor} setItems={setVendor} max={max} />
+        </div>
+        <section data-tie="start" className="sheet mt-5 grid items-center gap-x-10 gap-y-4 p-5 shadow-sheet lg:mt-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:p-6" aria-label="Start">
+          <label className="flex cursor-pointer gap-3">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-stamp" />
+            <span className="max-w-[80ch]">
+              <span className="font-[680]">I will not upload confidential documents.</span>{' '}
+              <span className="text-soft">Text from these files goes to Google Gemini’s free service, and Google may use it to improve its products. Files are deleted from this server after {health?.retention_hours ?? 24} hours, or when you delete the check.</span>
+            </span>
+          </label>
+          <div className="lg:text-right">
+            <button type="button" onClick={submit} disabled={!!blocker || progress !== null} className="btn btn-primary min-h-13 px-7 text-lg max-sm:w-full">
+              {progress === null ? <>Start the check<ArrowRight size={19} aria-hidden /></> : progress < 1 ? `Uploading ${Math.round(progress * 100)}%` : <><LoaderCircle size={19} className="animate-spin" aria-hidden />Starting…</>}
+            </button>
+            <p className="mt-1.5 min-h-[1.5em] max-w-[19rem] leading-snug text-soft lg:ml-auto" aria-live="polite">{progress === null && blocker}</p>
+          </div>
+          {error && <p role="alert" className="flex gap-2 rounded-control bg-bad-tint p-3 text-bad lg:col-span-2"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error}</p>}
+        </section>
       </div>
     </div>
   )
 }
 
-function Drop({ title, hint, items, setItems, max }: {
-  title: string; hint: string; items: Item[]; setItems: SetItems; max: number
-}) {
+const PAGES = 'grid grid-cols-[repeat(auto-fill,minmax(6.4rem,1fr))] gap-x-3 gap-y-4'
+const LARGE = 'grid grid-cols-[repeat(auto-fill,minmax(min(11rem,45%),1fr))] gap-x-3 gap-y-4' // the tender is one or two files, so its pages can be larger
+
+/** One side of the desk. Every file lies there as its real first page. */
+function Drop({ tie, title, hint, usual, items, setItems, max }: { tie: string; title: string; hint: string; usual: string[]; items: Item[]; setItems: SetItems; max: number }) {
   const input = useRef<HTMLInputElement>(null)
   const id = useId()
   const [over, setOver] = useState(false)
@@ -113,29 +134,33 @@ function Drop({ title, hint, items, setItems, max }: {
   }
 
   return (
-    <section className="panel flex flex-col p-5" aria-labelledby={id}>
-      <h2 id={id} className="text-xl font-bold">{title}</h2>
-      <p className="text-soft lg:min-h-[3.2rem]">{hint}</p>
-      <button type="button" onClick={() => input.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}
-        className={`mt-4 flex items-center justify-center gap-x-3 gap-y-2 rounded-control ${items.length ? 'min-h-14' : 'min-h-32 flex-col'} border-2 border-dashed px-4 transition-colors ${over ? 'border-stamp bg-stamp-tint' : 'border-[#9dabbd] hover:border-stamp hover:bg-stamp-tint/50'}`}>
-        <FileUp size={26} className="text-stamp" aria-hidden />
-        <span><span className="font-semibold text-stamp">{items.length ? 'Add more PDFs' : 'Choose PDFs'}</span><span className="pointer-coarse:hidden"> or drop them here</span></span>
-      </button>
+    <section data-tie={tie} aria-labelledby={id} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}
+      className={`rounded-sheet border-2 p-4 transition-colors sm:p-5 ${over ? 'border-white bg-white/15' : items.length ? 'border-desk-line' : 'border-dashed border-desk-line'}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div>
+          <h2 id={id} className="heading text-[1.6rem]">{title}</h2>
+          <p className="text-desk-soft">{hint}</p>
+        </div>
+        <button type="button" onClick={() => input.current?.click()} className={`btn max-sm:w-full ${items.length ? 'btn-ghost' : 'btn-light'}`}><Plus size={19} aria-hidden />{items.length ? 'Add more PDFs' : 'Choose PDFs'}</button>
+      </div>
       <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => add(e.target.files)} aria-label={`${title} files`} />
-      {items.length > 0 && (
-        <ul className="mt-3 divide-y divide-line">
+      {items.length === 0 ? (
+        <ul className={`mt-4 max-sm:hidden ${tie === 'tender' ? LARGE : PAGES}`} aria-label="Usual files">
+          {usual.map((x) => <li key={x} className="grid aspect-[210/260] place-items-center rounded-[3px] border-2 border-dashed border-desk-line/70 p-1.5 text-center text-[0.95rem] leading-tight text-desk-soft">{x}</li>)}
+        </ul>
+      ) : (
+        <ul className={`mt-4 ${tie === 'tender' ? LARGE : PAGES}`}>
           {items.map((i) => (
-            <li key={i.key} className="flex items-center gap-3">
-              {i.state === 'checking' ? <LoaderCircle size={20} className="shrink-0 animate-spin text-soft" aria-hidden />
-                : i.state === 'bad' ? <CircleAlert size={20} className="shrink-0 text-bad" aria-hidden /> : <FileCheck2 size={20} className="shrink-0 text-ok" aria-hidden />}
-              <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 py-1.5">
-                <span className="max-w-full truncate font-semibold">{i.file.name}</span>
-                <span className={`text-[0.95rem] ${i.state === 'bad' ? 'text-bad' : 'text-soft'}`}>{i.state === 'checking' ? 'Checking…' : i.note}</span>
+            <li key={i.key} className="lay relative">
+              <div className="grid aspect-[210/260] w-full place-items-center overflow-hidden rounded-[3px] bg-white text-soft shadow-sheet">
+                {i.preview ? <img src={i.preview} alt="" className="size-full object-cover object-top" />
+                  : i.state === 'checking' ? <LoaderCircle size={24} className="animate-spin" aria-hidden /> : i.state === 'bad' ? <CircleAlert size={30} className="text-bad" aria-hidden /> : <FileText size={28} aria-hidden />}
               </div>
+              <p className="mt-1.5 line-clamp-2 text-[0.95rem] font-[640] leading-tight [overflow-wrap:anywhere]" title={i.file.name}>{i.file.name.replace(/\.pdf$/i, '')}</p>
+              <p className={`text-[0.95rem] leading-tight ${i.state === 'bad' ? 'text-bad-lit' : 'text-desk-soft'}`}>{i.state === 'checking' ? 'Checking…' : i.note}</p>
               <button type="button" onClick={() => setItems((l) => l.filter((x) => x.key !== i.key))} aria-label={`Remove ${i.file.name}`}
-                className="grid size-11 shrink-0 place-items-center rounded-control pointer-fine:size-9 text-soft hover:bg-desk hover:text-ink"><X size={18} aria-hidden /></button>
+                className="group absolute -right-2.5 -top-2.5 grid size-11 place-items-center"><span className="grid size-7 place-items-center rounded-full bg-desk-deep text-white ring-2 ring-white transition-colors group-hover:bg-bad"><X size={16} strokeWidth={2.6} aria-hidden /></span></button>
             </li>
           ))}
         </ul>

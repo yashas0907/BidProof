@@ -12,6 +12,7 @@ from app.schemas import RawTender, RawVendorPack, Status, Verdict
 
 from .conftest import EXTRACT, PLAN, FakeLLM, sample_analysis
 
+HOME = get_settings().samples_dir.parent / "frontend/src/pages/Home.tsx"
 S, N, M, R = Status.SUPPORTED, Status.NOT_MET, Status.MISSING, Status.REVIEW
 
 
@@ -151,12 +152,41 @@ def test_samples_end_as_the_home_page_says_and_optional_steps_come_last(scenario
     assert a.readiness.verdict == SCENARIOS[scenario].verdict
     optional = [x.kind == "prepare" for x in a.actions]
     assert optional == sorted(optional) and [x.id for x in a.actions] == [f"A{n}" for n in range(1, len(a.actions) + 1)]
+    letters = {S: "P", N: "N", M: "M", R: "R"}
+    results = "".join(letters[a.finding(r.id).status] for r in a.requirements if r.mandatory)
+    assert f"{scenario}: '{results}'" in HOME.read_text(encoding="utf-8")
+    if scenario == "gaps":  # the strokes of the two measured clauses are drawn to scale
+        assert [r.clause for r in a.requirements if r.mandatory and a.finding(r.id).measure and a.finding(r.id).status == N] == ["3.2", "3.5"]
+        assert "gaps: { 2: reach(TURNOVER)!, 5: reach(CERTIFICATE)! }" in HOME.read_text(encoding="utf-8") and results[2] == results[5] == "N"
 
 
 def test_the_overruled_example_on_the_home_page_is_what_the_recorded_agent_said():
     a = replay("gaps")
     r = next(x for x in a.requirements if x.clause == "3.5")
     f = a.finding(r.id)
-    home = (get_settings().samples_dir.parent / "frontend/src/pages/Home.tsx").read_text(encoding="utf-8")
+    home = HOME.read_text(encoding="utf-8")
     assert f.overruled and f.status == Status.NOT_MET and "12 days before" in f.explanation
     assert f"\u201c{f.ai_rationale}\u201d" in home
+    for clause in ("3.2", "3.5"):  # the two gaps drawn to scale
+        m = by_clause(a)[clause].measure
+        assert f"have: {m.have}, need: {m.need}, have_text: '{m.have_text}', need_text: '{m.need_text}', gap_text: '{m.gap_text}'" in home
+
+
+def test_a_rule_reports_what_it_measured_so_that_the_gap_can_be_drawn():
+    weak, strong = by_clause(replay("gaps")), by_clause(replay("ready"))
+    money, days = weak["3.2"].measure, weak["3.5"].measure
+    assert (money.unit, money.have, money.need, money.gap_text) == ("inr", 37_73_333, 50_00_000, "₹12,26,667 short")
+    assert (days.unit, days.need - days.have, days.gap_text) == ("days", 12, "12 days short")
+    assert strong["3.2"].measure.have >= strong["3.2"].measure.need and "above" in strong["3.2"].measure.gap_text
+    assert strong["3.5"].measure.have >= strong["3.5"].measure.need and "to spare" in strong["3.5"].measure.gap_text
+    assert weak["3.3"].measure is None  # nothing was found, so there is nothing to measure
+
+
+def test_a_wait_says_what_it_is_for_and_a_finished_run_is_not_waiting(extracted):
+    seen = []
+    a = sample_analysis("gaps")
+    Agent(a, FakeLLM(*extracted, turns=[[PLAN], EXTRACT, LLMError("quota", "Quota used up.")]), max_turns=14,
+          on_change=lambda x: seen.append(x.activity)).run()
+    steps = [s for i, s in enumerate(seen) if s and s not in seen[:i]]
+    assert steps == ["Planning the check", "Choosing the next step", "Reading the tender and the business papers side by side"]
+    assert a.activity == ""

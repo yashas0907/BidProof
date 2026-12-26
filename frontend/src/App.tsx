@@ -16,27 +16,27 @@ export function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-10 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
-      <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <a href="#/" className="flex min-h-11 items-center text-[1.6rem] font-bold tracking-tight" aria-label="BidProof home">
-            Bid<span className="bg-[linear-gradient(transparent_52%,var(--color-mark)_52%,var(--color-mark)_90%,transparent_90%)] px-0.5">Proof</span>
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-30 focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
+      <header className="on-desk">
+        <div className="wrap flex h-16 items-center justify-between gap-2">
+          <a href="#/" className="heading flex min-h-11 items-center text-[1.75rem]" aria-label="BidProof home">
+            Bid<span className="relative isolate ml-[3px] px-[5px] text-ink"><span aria-hidden className="chisel absolute inset-x-0 inset-y-[0.06em] -z-10 bg-mark" />Proof</span>
           </a>
-          <nav className="flex shrink-0 items-center sm:gap-3" aria-label="Main">
-            <a href="#/samples" onClick={() => document.getElementById('sample-checks')?.scrollIntoView({ block: 'start' })} className="inline-flex min-h-11 items-center rounded-control px-3 font-semibold hover:text-stamp hover:underline">Samples</a>
-            {route !== '/new' && <a href="#/new" className="btn btn-primary whitespace-nowrap px-3.5 sm:px-4">Check a tender</a>}
+          <nav className="-mr-2.5 flex shrink-0 items-center gap-0.5 sm:gap-3" aria-label="Main">
+            <a href="#/samples" onClick={() => document.getElementById('sample-checks')?.scrollIntoView({ block: 'start' })} className="inline-flex min-h-11 items-center rounded-control px-2.5 font-[640] underline-offset-8 hover:underline">Samples</a>
+            <a href="#/new" aria-current={route === '/new' ? 'page' : undefined} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2.5 font-[640] underline-offset-8 hover:underline aria-[current]:underline aria-[current]:decoration-2">Check a tender</a>
           </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="flex-1 outline-none">
+      <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <ErrorPage key={analysis?.[1] ?? (route === '/new' ? 'new' : 'home')}>
           {analysis ? <AnalysisPage key={analysis[1]} id={analysis[1]} tab={analysis[2]} clause={analysis[3]} /> : route === '/new' ? <NewAnalysis health={health} /> : <Home health={health} toSamples={route === '/samples'} />}
         </ErrorPage>
       </main>
-      <footer className="border-t border-line bg-paper">
-        <p className="mx-auto max-w-7xl px-4 py-5 text-[0.95rem] text-soft sm:px-6">
+      <footer className="border-t border-line">
+        <p className="wrap py-5 text-[0.95rem] text-soft">
           BidProof supports your decision. It does not give legal advice or decide eligibility. The tender documents and the procuring authority prevail.{' '}
-          <a href="/THIRD_PARTY_NOTICES.txt" className="underline underline-offset-3 hover:text-ink">Licences</a>
+          <a href="/THIRD_PARTY_NOTICES.txt" className="underline hover:text-ink">Licences</a>
         </p>
       </footer>
     </div>

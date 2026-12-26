@@ -121,7 +121,9 @@ def test_odd_file_names_are_cleaned(live):
 
 def test_validate_reports_unreadable_pages(client):
     r = client.post("/api/validate", files={"file": ("a.pdf", make_pdf([["Readable text on this page here"], None]))})
-    assert r.json() == {"pages": 2, "unreadable_pages": [2]}
+    body = r.json()
+    assert (body["pages"], body["unreadable_pages"]) == (2, [2])
+    assert body["preview"].startswith("data:image/webp;base64,") and len(body["preview"]) < 40_000
 
 
 def test_failed_live_run_shows_the_error_and_no_results(live):
@@ -227,6 +229,8 @@ def test_only_sample_pages_are_kept_in_memory(client, live):
     assert list(routes._sample_pages.values()) == [first]
     assert client.get(f"/api/analyses/{sample}/documents/T1/pages/3.png").content == first
     assert client.get(f"/api/analyses/{sample}/documents/T1/pages/99.png").status_code == 404
+    small = client.get(f"/api/analyses/{sample}/documents/T1/pages/3.png?small=true").content
+    assert small[:4] == b"\x89PNG" and len(small) < len(first) / 3 and len(routes._sample_pages) == 2
 
 
 def test_pdf_never_drops_characters_the_font_cannot_draw(client):
@@ -238,3 +242,14 @@ def test_pdf_never_drops_characters_the_font_cannot_draw(client):
     text = " ".join(" ".join(p.text for p in pages).split())
     assert "\u20b982,66,667 >= \u20b950,00,000" in text
     assert "????? GST" in text
+
+
+def test_the_dossier_marks_a_quotation_only_if_it_was_verified(client):
+    sample = client.post("/api/samples/run", json={"scenario": "gaps", "mode": "recorded"}).json()["id"]
+    finish(client, sample)
+    a = client.app.state.service.get(sample)
+    read = lambda: " ".join(" ".join(p.text for p in parse_pdf(to_pdf(a), max_bytes=10**7, max_pages=20)).split())
+    text = read()
+    assert "The rule overruled Gemini" in text and "12 days short" in text and "not found word for word" not in text
+    a.requirements[0].citation.verified = False
+    assert read().count("not found word for word") == 1

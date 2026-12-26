@@ -1,6 +1,7 @@
 """HTTP API. Analyses are reachable only through their unguessable ID; there is no endpoint that lists them."""
 from __future__ import annotations
 
+import base64
 import threading
 import time
 from collections import defaultdict, deque
@@ -22,7 +23,8 @@ _recent: dict[str, deque[float]] = defaultdict(deque)
 _everyone: deque[float] = deque()
 _limit_lock = threading.Lock()
 # Rendered pages of the few sample files. Pages of uploaded documents are never kept, so deleting a check removes them.
-_sample_pages: dict[tuple[str, int], bytes] = {}
+_sample_pages: dict[tuple[str, int, bool], bytes] = {}
+SMALL = 260  # pixels across, for the page previews
 
 
 def _service(request: Request) -> Service:
@@ -111,14 +113,20 @@ def run_sample(request: Request, body: SampleRequest) -> dict:
 
 @router.post("/validate")
 async def validate(request: Request, file: Annotated[UploadFile, File()]) -> dict:
-    """Checks one file as soon as it is chosen, so problems show up before the run. Nothing is stored."""
+    """Checks one file as soon as it is chosen, so problems show up before the run. Returns a small picture of its first
+    page, so that people see which paper they added. Nothing is stored."""
     s = _service(request).settings
     data = await file.read(s.max_file_mb * 1024 * 1024 + 1)
     try:
         pages = await run_in_threadpool(parse_pdf, data, max_bytes=s.max_file_mb * 1024 * 1024, max_pages=s.max_pages_per_file)
     except PdfError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return {"pages": len(pages), "unreadable_pages": [p.number for p in pages if p.state == "unreadable"]}
+    try:
+        first = await run_in_threadpool(render_page, data, 1, width_px=SMALL, kind="WEBP")
+        preview = f"data:image/webp;base64,{base64.b64encode(first).decode()}"
+    except (PdfError, OSError, ValueError):
+        preview = ""  # the picture is a convenience, and the file itself has passed
+    return {"pages": len(pages), "unreadable_pages": [p.number for p in pages if p.state == "unreadable"], "preview": preview}
 
 
 @router.post("/analyses", status_code=202)
@@ -173,19 +181,19 @@ def delete_analysis(request: Request, analysis_id: str) -> Response:
 
 
 @router.get("/analyses/{analysis_id}/documents/{document_id}/pages/{page}.png")
-def page_image(request: Request, analysis_id: str, document_id: str, page: int) -> Response:
+def page_image(request: Request, analysis_id: str, document_id: str, page: int, small: bool = False) -> Response:
     a = _load(request, analysis_id)
     doc = a.document(document_id)
     if doc is None:
         raise HTTPException(404, "That document does not exist.")
-    image = _sample_pages.get((doc.sha256, page)) if a.synthetic else None
+    image = _sample_pages.get((doc.sha256, page, small)) if a.synthetic else None
     if image is None:
         try:
-            image = render_page(doc.path, page)
+            image = render_page(doc.path, page, **({"width_px": SMALL} if small else {}))
         except (PdfError, OSError) as exc:
             raise HTTPException(404, "That page could not be shown.") from exc
         if a.synthetic:
-            _sample_pages[doc.sha256, page] = image
+            _sample_pages[doc.sha256, page, small] = image
     return Response(image, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 

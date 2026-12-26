@@ -16,6 +16,8 @@ from .tools import PHASE, SPECS, Outcome, Toolbox
 
 log = logging.getLogger("bidproof.agent")
 MAX_CALLS_PER_TURN = 30
+READING = {"extract_tender_requirements": "Reading the tender and listing its clauses",
+           "extract_vendor_evidence": "Reading the business papers for evidence"}
 VERDICT_TEXT = {Verdict.BID: 'BID', Verdict.DONT_BID: "DON'T BID", Verdict.REVIEW: 'NEEDS HUMAN REVIEW'}
 
 
@@ -27,6 +29,11 @@ class Agent:
         self.box = Toolbox(a, llm)
         llm.on_notice = lambda m: self._emit(phase=self._phase, actor="system", title="Switched model", detail=m, outcome="info")
         self._phase = "understand"
+
+    def _doing(self, activity: str) -> None:
+        """Says what a wait is for. Only calls to the model take long enough to need it."""
+        self.a.activity = activity
+        self.on_change(self.a)
 
     def _emit(self, **fields) -> None:
         self._phase = fields.get("phase", self._phase)
@@ -66,6 +73,7 @@ class Agent:
         task = agent_task(self.a.documents, self.a.as_of)
         for n in range(1, self.max_turns + 1):
             planned = bool(self.a.plan)
+            self._doing("Choosing the next step" if planned else "Planning the check")
             turn = self.llm.next_turn(
                 key=f"turn:{n}", system=AGENT_SYSTEM, task=task, history=history,
                 tools=[t for t in SPECS if t.name != "record_plan"] if planned else SPECS,
@@ -86,6 +94,7 @@ class Agent:
         names = [c.name for c in calls]
         with ThreadPoolExecutor(2) as pool:
             if slow <= set(names):
+                self._doing("Reading the tender and the business papers side by side")
                 for name in slow:
                     call = calls[names.index(name)]
                     early[id(call)] = pool.submit(self._timed, call)
@@ -98,6 +107,8 @@ class Agent:
                 if mark in done or i >= MAX_CALLS_PER_TURN:  # models sometimes repeat a call within one turn
                     results.append(Outcome({"skipped": "Duplicate call, or too many calls in one turn."}, title="Skipped"))
                     continue
+                if call.name in READING and id(call) not in early:
+                    self._doing(READING[call.name])
                 outcome, ms = early[id(call)].result() if id(call) in early else self._timed(call)
                 self._emit(phase=PHASE.get(call.name, "execute"), actor="tool", tool=call.name, title=outcome.title,
                            detail=outcome.detail, reason=str(call.args.get("reason", ""))[:400], outcome=outcome.outcome,
@@ -141,6 +152,6 @@ class Agent:
         self.a.readiness = decide(self.a, complete=complete)
         self.a.actions = action_plan(self.a)
         self.a.clarification_letter = clarification_letter(self.a)
-        self.a.status = "completed" if complete else "partial"
+        self.a.status, self.a.activity = "completed" if complete else "partial", ""
         self._emit(phase="report", actor="verifier", title=f"Verdict: {VERDICT_TEXT[self.a.readiness.verdict]}",
                    detail=" ".join(self.a.readiness.reasons))

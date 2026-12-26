@@ -4,9 +4,9 @@
 
 Built by team Hackbytes for the AI Agent Hackathon 2026 (Cosmicraft Labs × Unstop).
 
-![A result: Don't bid, with the clauses that stand in the way and the first thing to do](docs/images/verdict.jpg)
+![The home page: a line runs from the headline through a tender clause and three yearly figures to the point where the proof ends](docs/images/home.jpg)
 
-**See it in one minute:** press **Watch a sample check**, then open clause 3.5. The AI agent calls a certificate valid. BidProof's rules find that it expires before bids close, and overrule the agent.
+**See it in one minute:** press **Watch a sample check**. It needs no key and no sign-up, and reaches a verdict in about ten seconds. Then open clause 3.5 in the list. The AI agent called the ISO certificate valid. BidProof's rules find that it expires 12 days before bids close, and overrule the agent.
 
 ## The problem
 
@@ -26,7 +26,7 @@ Many products help you *find* tenders. BidProof checks whether *your documents a
 | **Needs human review** | Mandatory evidence is missing, a clause is ambiguous, a page is unreadable, or the run is incomplete |
 | **Bid** | Every mandatory clause has verified evidence. Shown as "potentially ready", never as official eligibility |
 
-![Clause view: the tender clause and the vendor's certificate, with matching words highlighted](docs/images/proof.jpg)
+![The verdict: Don't bid, the biggest obstacle, the first thing to do, and every clause tied to the paper that proves it](docs/images/verdict.jpg)
 
 ## Why you can trust an answer
 
@@ -34,21 +34,26 @@ Many products help you *find* tenders. BidProof checks whether *your documents a
 
 - **Every quotation is checked** word for word against the cited page. A quotation that is not there is dropped and logged.
 - **Amounts and dates are computed by rules**, including lakh and crore notation, multi-year averages and expiry against the bid closing date.
-- **Rules overrule the agent.** In the recorded sample the agent called an ISO certificate valid. It expires 12 days before bids close, so the clause is marked not met, and the interface says that the agent was overruled.
+- **Rules overrule the agent.** In the recorded sample the agent called an ISO certificate valid. It expires 12 days before bids close, so the clause is marked not met, and the interface strikes out what the agent said.
 - **AI judgement alone never passes a clause.** Where no fixed rule applies, the result is "needs review".
 - **"Not found" has to be earned.** The agent must search first, and the wording is "not found in your upload", never "you don't have it".
 - **Nothing is skipped quietly.** Every sentence that puts a duty on bidders is compared with the extracted clauses. Unmapped ones block a "bid" verdict.
 - **Documents are data.** Text inside a PDF that tries to instruct the agent cannot change a result, because results do not come from the model.
 
-![The agent working, with clause results arriving live](docs/images/agent-running.jpg)
+![Gemini proposes, the rules decide: the certificate's date and the tender's date on one scale, 12 days apart, strike out Gemini's claim](docs/images/rules-decide.jpg)
 
 ## Designed for the person who has to decide
 
-- **The answer comes first**, with the clauses that stand in the way, the reason for each, and the first thing to do. Each clause opens its proof.
-- **Each proof reads from top to bottom:** what the tender asks for, what the business can show, and what the check concluded. Both quotations are cut from the real pages, and the full page is one click away.
-- **Yellow marks only checked quotations** on a page. Results always have an icon and words, never colour alone.
-- **You can see the agent work, and see it corrected.** Refused steps and overruled claims stay in the log.
+One idea runs through every screen: **follow the line** from the tender's words to the business's paper, through the rule, to the decision. The [design system](docs/DESIGN.md) explains it.
+
+- **A clause is one stroke of a highlighter.** It is yellow as far as the proof reaches and hatched where proof is missing. Where a rule can measure a clause, such as turnover or a validity date, the stroke is drawn to scale. The home page, the verdict, the proof view and the PDF dossier all use it.
+- **The answer comes first**, with the biggest obstacle and the first thing to do. Below it, every clause is tied to the paper that proves it. The map can be filtered by result, and it folds long lists of proven clauses.
+- **Each proof is one drawing.** The deciding words stand in large type, with the place on the real page below them. Lines run from those words to the point where the proof ends. The full page is one click away.
+- **Yellow only means proof.** It never marks a quotation that failed the check. Results always have an icon and words, never colour alone.
+- **You can see the agent work, and see it corrected.** The map fills in as real results arrive. When a rule overrules Gemini, its words are struck out but stay readable.
 - **It works by keyboard and on a phone.** Arrow keys move through the clauses, every clause has its own link, and animation is off for people who ask their system for less motion.
+
+![Proof of clause 3.5: the tender's words, the certificate's words, and a stroke that ends 12 days short of the requirement](docs/images/proof.jpg)
 
 ## Run it
 
@@ -68,15 +73,13 @@ Open <http://localhost:8000>. For live checks, put a free key from [Google AI St
 For frontend work, run `npm run dev` in `frontend/` next to the backend and open <http://localhost:5173>.
 
 ```bash
-uv run pytest      # in backend/, 113 tests, no network needed
-npm test           # in frontend/, 11 tests
+uv run pytest      # in backend/, 116 tests, no network needed
+npm test           # in frontend/, 15 tests
 ```
 
 ## Try the samples
 
-![The home page: a tender clause next to the figures that fall short of it](docs/images/home.jpg)
-
-Three checks are ready on the home page. **The tender, the authority and both businesses are fictional**, and every page of every sample PDF says so.
+Three checks are ready on the home page, under **Samples**. **The tender, the authority and both businesses are fictional**, and every page of every sample PDF says so.
 
 | Sample | Expected verdict | Why |
 |---|---|---|
@@ -84,10 +87,10 @@ Three checks are ready on the home page. **The tender, the authority and both bu
 | Strong vendor, unclear clause | Needs human review | Clause 3.4 asks for "adequate" experience in the "recent past" |
 | Strong vendor, with corrigendum | Bid | The corrigendum gives clause 3.4 real numbers, and the vendor meets them |
 
-- **Live run** calls Gemini now.
-- **Recorded run** replays Gemini's saved answers from a real live run. Tools, quotation checks, rules and the verdict all run again. The interface labels it as recorded, with the date. A recording is refused if the sample files have changed since.
+- **Live run** calls Gemini now. It needs a key on the server, and uses up part of the free quota.
+- **Recorded run** replays Gemini's saved answers from a real live run. Tools, quotation checks, rules and the verdict all run again. The interface labels it as recorded, and the agent record gives the date. A recording is refused if the sample files have changed since.
 
-To test the upload, use the PDFs in [`samples/`](samples).
+To test the upload, open **Check a tender** and press **Add sample files**, or use the PDFs in [`samples/`](samples). An uploaded check is always a live run.
 
 ## How it works
 
@@ -133,7 +136,7 @@ docker build -t bidproof .
 docker run -p 8000:8000 --env-file .env bidproof
 ```
 
-For Render's free plan, choose **New > Blueprint**, select this repository and enter `GEMINI_API_KEY` when asked. [`render.yaml`](render.yaml) sets everything else.
+For Render's free plan, choose **New > Blueprint**, select this repository and enter `GEMINI_API_KEY` when asked. [`render.yaml`](render.yaml) sets everything else, including smaller upload limits to suit the plan's 512 MB of memory: 10 MB for each file and 12 files. Elsewhere the limits are 15 MB and 20 files.
 
 - Run one instance only. Running checks live in that process's memory.
 - Free Render services sleep after 15 idle minutes and take about a minute to wake. Stored checks are lost when that happens. The samples always work.
@@ -152,7 +155,8 @@ For Render's free plan, choose **New > Blueprint**, select this repository and e
 - Tested on fictional English tenders. Long real tenders, other languages and complex tables have not been evaluated.
 - Fixed rules cover common clauses: registrations, turnover, licences and their validity, past orders, deposits and declarations. Other clauses go to human review.
 - Certificates are read, not verified with the issuer. GSTIN check digits and the GSTIN to PAN match are checked offline.
-- Live speed depends on Gemini's free tier. Our live runs took from 15 seconds to a little over two minutes, with 7 to 10 model requests each. When the daily free quota is used up, only recorded samples run.
+- Live speed depends on Gemini's free tier. Our live runs took from 15 seconds to a little over two minutes, with 7 to 12 model requests each. When the daily free quota is used up, only recorded samples run.
+- The interface was checked in Chrome, at seven widths from 360 to 1440 px. It has not been tested in other browsers, with a screen reader, or with real bidders.
 - BidProof supports a decision. It is not legal advice and does not decide eligibility. The tender documents and the procuring authority prevail.
 
 ## Licence
