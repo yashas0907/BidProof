@@ -1,0 +1,41 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# runtime data (uploaded documents, databases, logs)
+/data/
+backend/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3
+*.log
+tmp/
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/

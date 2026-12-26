@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/anek-latin';
+@import '@fontsource/ibm-plex-mono/400.css';
+
+/* Blue ink, white paper, a grey desk. Yellow has one job: marking a verified quotation. */
+@theme {
+  --font-sans: 'Anek Latin Variable', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --color-ink: #111a2c;
+  --color-soft: #475267;
+  --color-line: #d3dae3;
+  --color-desk: #edf0f4;
+  --color-paper: #ffffff;
+  --color-stamp: #1d3fb8;
+  --color-stamp-deep: #15308f;
+  --color-stamp-tint: #e8edfb;
+  --color-mark: #ffe53b;
+  --color-ok: #14663f;
+  --color-ok-tint: #e1f2e8;
+  --color-bad: #b3231c;
+  --color-bad-tint: #fbe8e6;
+  --color-gap: #8f4700;
+  --color-gap-tint: #fdeedb;
+  --color-ask: #5b3fa6;
+  --color-ask-tint: #eeeafa;
+  --radius-panel: 10px;
+  --radius-control: 7px;
+  --ease-pen: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html { background: var(--color-desk); color: var(--color-ink); scrollbar-color: #a9b4c2 transparent; }
+  body { font-size: 1.0625rem; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-mark); color: var(--color-ink); }
+  :focus-visible { outline: 2.5px solid var(--color-stamp); outline-offset: 2px; border-radius: 4px; }
+  .grid > * { min-width: 0; } /* long words wrap or shorten inside their column and never widen the page */
+  a { text-underline-offset: 3px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@utility btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.35rem 1.1rem;
+  border-radius: var(--radius-control); font-weight: 600; transition: background-color 160ms, border-color 160ms, color 160ms, transform 120ms;
+  &:active:not(:disabled) { transform: translateY(1px); }
+}
+@utility btn-primary {
+  background: var(--color-stamp); color: #fff;
+  &:hover:not(:disabled) { background: var(--color-stamp-deep); }
+  &:disabled { background: #c4ccd8; color: #45505f; }
+}
+@utility btn-quiet {
+  background: #fff; border: 1px solid #aab5c4; color: var(--color-ink);
+  &:hover:not(:disabled) { border-color: var(--color-stamp); color: var(--color-stamp); }
+  &:disabled { color: #6b7686; }
+}
+@utility panel { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-panel); }
+
+/* The one authored motion: a highlighter stroke. It marks quotations, lands clause results, and uncovers the verdict. */
+.stroke { transform-origin: left center; animation: stroke 420ms var(--ease-pen) both; }
+@keyframes stroke { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.stroke-slow { animation-duration: 750ms; }
+.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .stroke, .pulse { animation: none; }
+  * { scroll-behavior: auto !important; }
+}

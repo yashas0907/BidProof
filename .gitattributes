@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Recorded runs check the hash of each sample PDF, so Git must never change these files.
+*.pdf binary
+*.webp binary
+*.jpg binary
+*.ttf binary

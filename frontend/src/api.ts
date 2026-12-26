@@ -1,0 +1,55 @@
+import type { Analysis, Health, Sample } from './types'
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
+
+async function read<T>(response: Response): Promise<T> {
+  if (response.ok) return response.status === 204 ? (undefined as T) : response.json()
+  const body = await response.json().catch(() => null)
+  const detail = typeof body?.detail === 'string' ? body.detail : 'The server could not handle this request. Please try again.'
+  throw new ApiError(detail, response.status)
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, init)
+  } catch {
+    throw new ApiError('The BidProof server cannot be reached. Check your connection and try again.', 0)
+  }
+  return read<T>(response)
+}
+
+export const getHealth = () => call<Health>('/health')
+export const getSamples = () => call<Sample[]>('/samples')
+export const getAnalysis = (id: string) => call<Analysis>(`/analyses/${encodeURIComponent(id)}`)
+export const deleteAnalysis = (id: string) => call<void>(`/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const retryAnalysis = (id: string) => call<{ id: string }>(`/analyses/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+export const runSample = (scenario: string, mode: 'live' | 'recorded') =>
+  call<{ id: string }>('/samples/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, mode }),
+  })
+export const pageUrl = (id: string, doc: string, page: number) => `/api/analyses/${id}/documents/${doc}/pages/${page}.png`
+export const exportUrl = (id: string, kind: 'pdf' | 'csv') => `/api/analyses/${id}/export.${kind}`
+
+export function validateFile(file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return call<{ pages: number; unreadable_pages: number[] }>('/validate', { method: 'POST', body: form })
+}
+
+/** Uses XMLHttpRequest because fetch cannot report upload progress. */
+export function createAnalysis(tender: File[], vendor: File[], onProgress: (share: number) => void): Promise<{ id: string }> {
+  const form = new FormData()
+  tender.forEach((f) => form.append('tender', f))
+  vendor.forEach((f) => form.append('vendor', f))
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/analyses')
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    xhr.onerror = () => reject(new ApiError('The upload was interrupted. Check your connection and try again.', 0))
+    xhr.onload = () => read<{ id: string }>(new Response(xhr.responseText, { status: xhr.status })).then(resolve, reject)
+    xhr.send(form)
+  })
+}
