@@ -21,18 +21,19 @@ export function ActionPlan({ a, onOpen }: { a: Analysis; onOpen: (id: string) =>
             {a.actions.map((x) => {
               const { icon: Icon, tone, label } = LOOK[x.kind]
               return (
-                <li key={x.id} className="grid gap-x-4 gap-y-2 p-5 sm:grid-cols-[1.5rem_1fr_9rem]">
+                <li key={x.id} className="grid gap-x-4 gap-y-2 p-5 sm:grid-cols-[1.5rem_1fr_11rem]">
                   <Icon size={22} className={`mt-0.5 ${tone}`} aria-hidden />
                   <div>
                     <h3 className="text-lg font-semibold leading-snug">{x.title}</h3>
                     <p className={`text-[0.95rem] font-semibold ${tone}`}>{label}</p>
                     <p className="mt-1 max-w-[68ch] text-soft">{x.detail}</p>
-                    {x.requirement_id && <button type="button" onClick={() => onOpen(x.requirement_id!)} className="mt-1.5 font-semibold text-stamp underline underline-offset-3 hover:text-stamp-deep">{a.findings.find((f) => f.requirement_id === x.requirement_id)?.evidence_ids.length ? 'See the proof' : 'See the clause'}</button>}
+                    {x.requirement_id && <button type="button" onClick={() => onOpen(x.requirement_id!)} className="-mb-2 mt-0.5 min-h-11 font-semibold text-stamp underline underline-offset-3 hover:text-stamp-deep">{a.findings.find((f) => f.requirement_id === x.requirement_id)?.evidence_ids.length ? 'See the proof' : 'See the clause'}</button>}
                   </div>
                   {x.due && (
                     <div className="sm:text-right">
                       <div className="font-semibold">By {formatDay(x.due)}</div>
-                      <div className="text-[0.95rem] text-soft">{x.due_label}, {plural(Math.max(0, daysBetween(a.as_of, x.due)), 'day')} left</div>
+                      <div className="text-[0.95rem] text-soft first-letter:uppercase">{x.due_label}</div>
+                      <div className="text-[0.95rem] text-soft">{plural(Math.max(0, daysBetween(a.as_of, x.due)), 'day')} left</div>
                     </div>
                   )}
                 </li>
@@ -46,8 +47,8 @@ export function ActionPlan({ a, onOpen }: { a: Analysis; onOpen: (id: string) =>
         {a.clarification_letter ? (
           <>
             <p className="mt-1 text-soft">Read it, change it, and send it yourself. BidProof sends nothing.</p>
-            <CopyButton text={a.clarification_letter} label="Copy letter" />
-            <div tabIndex={0} className="mt-4 max-h-[30rem] overflow-y-auto whitespace-pre-wrap rounded-control bg-desk p-4 text-[1rem]">{a.clarification_letter}</div>
+            <div className="mt-2"><CopyButton text={a.clarification_letter} label="Copy letter" /></div>
+            <div className="mt-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-control bg-desk p-4 text-[1rem]">{a.clarification_letter}</div>
           </>
         ) : <p className="mt-1 text-soft">No clause needs a question to the authority.</p>}
       </section>

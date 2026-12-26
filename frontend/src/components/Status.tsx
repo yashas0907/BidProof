@@ -2,12 +2,13 @@ import { CircleCheck, CircleDashed, CircleX, FileX, Scale } from 'lucide-react'
 import { STATUS_LABEL } from '../lib'
 import type { Status } from '../types'
 
-const LOOK = {
-  supported: { icon: CircleCheck, text: 'text-ok', tint: 'bg-ok-tint' },
-  not_met: { icon: CircleX, text: 'text-bad', tint: 'bg-bad-tint' },
-  missing_evidence: { icon: FileX, text: 'text-gap', tint: 'bg-gap-tint' },
-  needs_review: { icon: Scale, text: 'text-ask', tint: 'bg-ask-tint' },
-  pending: { icon: CircleDashed, text: 'text-soft', tint: 'bg-desk' },
+/** `solid` carries white text. Each pair has a contrast of at least 6 to 1. */
+export const LOOK = {
+  supported: { icon: CircleCheck, text: 'text-ok', tint: 'bg-ok-tint', solid: 'bg-ok' },
+  not_met: { icon: CircleX, text: 'text-bad', tint: 'bg-bad-tint', solid: 'bg-bad' },
+  missing_evidence: { icon: FileX, text: 'text-gap', tint: 'bg-gap-tint', solid: 'bg-gap' },
+  needs_review: { icon: Scale, text: 'text-ask', tint: 'bg-ask-tint', solid: 'bg-ask' },
+  pending: { icon: CircleDashed, text: 'text-soft', tint: 'bg-desk', solid: 'bg-soft' },
 } satisfies Record<Status, unknown>
 
 export function StatusIcon({ status, size = 20, plain = false }: { status: Status; size?: number; plain?: boolean }) {

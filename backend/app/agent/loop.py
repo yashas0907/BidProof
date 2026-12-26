@@ -34,7 +34,8 @@ class Agent:
         self.a.models_used, self.a.model_calls = list(self.llm.models_used), self.llm.calls
         self.on_change(self.a)
         if self.pace_s:
-            time.sleep(self.pace_s)
+            corrected = fields.get("overruled") or fields.get("outcome") in {"rejected", "blocked"}
+            time.sleep(self.pace_s * (4 if corrected else 1))  # long enough to read the steps that matter most
 
     def run(self) -> Analysis:
         self.a.status = "running"

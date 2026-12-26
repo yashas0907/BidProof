@@ -4,7 +4,7 @@
 
 Built by team Hackbytes for the AI Agent Hackathon 2026 (Cosmicraft Labs × Unstop).
 
-![A result: Don't bid, with the reasons and the compliance matrix](docs/images/verdict.jpg)
+![A result: Don't bid, with the clauses that stand in the way and the first thing to do](docs/images/verdict.jpg)
 
 **See it in one minute:** press **Watch a sample check**, then open clause 3.5. The AI agent calls a certificate valid. BidProof's rules find that it expires before bids close, and overrule the agent.
 
@@ -18,7 +18,7 @@ Many products help you *find* tenders. BidProof checks whether *your documents a
 
 1. You upload the tender (with any corrigenda) and the documents you would submit.
 2. An agent plans the work, extracts the clauses, extracts your evidence, matches them, searches for gaps, flags unclear wording and verifies the result. You watch each step.
-3. You get a verdict, a compliance matrix, both source pages side by side with the exact words highlighted, a dated action plan, a draft letter to the authority, and PDF and CSV exports.
+3. You get a verdict, the tender's words and your own document for every clause with the exact quotation highlighted, a compliance matrix, a dated action plan, a draft letter to the authority, and PDF and CSV exports.
 
 | Verdict | When |
 |---|---|
@@ -44,7 +44,8 @@ Many products help you *find* tenders. BidProof checks whether *your documents a
 
 ## Designed for the person who has to decide
 
-- **The answer comes first**, in two words, with the reasons and every mandatory clause under it. Each clause opens its proof.
+- **The answer comes first**, with the clauses that stand in the way, the reason for each, and the first thing to do. Each clause opens its proof.
+- **Each proof reads from top to bottom:** what the tender asks for, what the business can show, and what the check concluded. Both quotations are cut from the real pages, and the full page is one click away.
 - **Yellow marks only checked quotations** on a page. Results always have an icon and words, never colour alone.
 - **You can see the agent work, and see it corrected.** Refused steps and overruled claims stay in the log.
 - **It works by keyboard and on a phone.** Arrow keys move through the clauses, every clause has its own link, and animation is off for people who ask their system for less motion.
@@ -67,8 +68,8 @@ Open <http://localhost:8000>. For live checks, put a free key from [Google AI St
 For frontend work, run `npm run dev` in `frontend/` next to the backend and open <http://localhost:5173>.
 
 ```bash
-uv run pytest      # in backend/, 112 tests, no network needed
-npm test           # in frontend/, 6 tests
+uv run pytest      # in backend/, 113 tests, no network needed
+npm test           # in frontend/, 11 tests
 ```
 
 ## Try the samples

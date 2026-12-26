@@ -85,7 +85,7 @@ def parse_pdf(data: bytes, *, max_bytes: int, max_pages: int) -> list[PageInfo]:
             doc.close()
 
 
-def render_page(path: str | Path, page_number: int, *, width_px: int = 1100) -> bytes:
+def render_page(path: str | Path, page_number: int, *, width_px: int = 1400) -> bytes:
     with _LOCK:
         doc = _open(path)
         try:

@@ -49,4 +49,7 @@ export interface Analysis {
 export interface Health {
   live_available: boolean; model: string; limits: { max_file_mb: number; max_files: number; max_pages: number }; retention_hours: number
 }
-export interface Sample { id: string; title: string; vendor: string; story: string; files: number; recorded: boolean; verdict: VerdictCode }
+export interface Sample {
+  id: string; title: string; vendor: string; story: string; files: number; recorded: boolean; verdict: VerdictCode
+  paths: { role: 'tender' | 'vendor'; path: string }[]
+}

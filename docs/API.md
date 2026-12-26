@@ -5,7 +5,7 @@ Base path `/api`. Interactive documentation is at `/api/docs`. Errors are JSON: 
 | Method and path | Purpose | Notable errors |
 |---|---|---|
 | `GET /health` | Status, limits, and whether live runs are possible | |
-| `GET /samples` | The three sample checks, each with the verdict it leads to | |
+| `GET /samples` | The three sample checks, each with the verdict it leads to and the paths of its files | |
 | `GET /samples/files/{path}` | Download a fictional sample PDF | 404 |
 | `POST /samples/run` | Start a sample. JSON: `{"scenario": "gaps" \| "unclear" \| "ready", "mode": "live" \| "recorded"}` | 429 hourly limit, 503 no key |
 | `POST /validate` | Check one PDF (form field `file`). Returns page count and unreadable pages | 422 with the reason |

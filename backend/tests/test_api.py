@@ -63,6 +63,14 @@ def test_health_and_samples_without_a_key(client):
     assert [s["recorded"] for s in client.get("/api/samples").json()] == [True] * len(SCENARIOS)
 
 
+def test_every_listed_sample_file_can_be_downloaded(client):
+    for sample in client.get("/api/samples").json():
+        assert len(sample["paths"]) == sample["files"] and {x["role"] for x in sample["paths"]} == {"tender", "vendor"}
+        for x in sample["paths"]:
+            r = client.get(f"/api/samples/files/{x['path']}")
+            assert r.status_code == 200 and r.content.startswith(b"%PDF"), x["path"]
+
+
 def test_full_journey_with_a_recorded_sample(client):
     started = client.post("/api/samples/run", json={"scenario": "gaps", "mode": "recorded"})
     a = finish(client, started.json()["id"])

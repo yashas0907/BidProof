@@ -10,11 +10,13 @@ const VERDICT_LOOK = {
   BID: { icon: CircleCheck, tone: 'text-ok' }, DONT_BID: { icon: CircleX, tone: 'text-bad' }, NEEDS_HUMAN_REVIEW: { icon: Scale, tone: 'text-ask' },
 } satisfies Record<VerdictCode, unknown>
 
-export function Home({ health }: { health: Health | null }) {
+export function Home({ health, toSamples }: { health: Health | null; toSamples: boolean }) {
   const [samples, setSamples] = useState<Sample[] | null>(null)
   const [starting, setStarting] = useState<string | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { getSamples().then(setSamples, (e: Error) => setError(e.message)) }, [])
+
+  useEffect(() => { if (toSamples) document.getElementById('sample-checks')?.scrollIntoView({ block: 'start' }) }, [toSamples])
 
   async function start(scenario: string, mode: 'live' | 'recorded', then = '') {
     setStarting(`${scenario}:${mode}${then}`)
@@ -29,18 +31,19 @@ export function Home({ health }: { health: Health | null }) {
 
   return (
     <>
-      <section className="mx-auto grid max-w-7xl items-center px-4 sm:px-6 gap-x-14 gap-y-10 py-12 lg:grid-cols-[1fr_1.08fr] lg:py-20">
+      <section className="mx-auto grid max-w-7xl items-center gap-x-14 gap-y-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.08fr] lg:py-18">
         <div>
-          <h1 className="max-w-[15ch] text-[2.6rem] font-bold leading-[1.08] sm:text-[3.4rem]">Know if you can bid before you spend on it</h1>
+          <h1 className="text-[2.9rem] font-bold leading-[1.04] sm:text-[4.4rem]">Can you bid?<br />See the proof.</h1>
           <p className="mt-5 max-w-[54ch] text-xl text-soft">
-            BidProof is an AI agent for small businesses. It reads a tender and your documents, checks every clause, and shows you the proof on the page.
+            BidProof is an AI agent for India’s small businesses. It checks your documents against a government tender, clause by clause, and marks the exact words behind every answer. You find the missing paper before it costs you the bid.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button type="button" className="btn btn-primary min-h-12 px-5 text-lg" disabled={starting !== null} onClick={() => start('gaps', 'recorded')}>
               {starting === 'gaps:recorded' ? <LoaderCircle size={19} className="animate-spin" aria-hidden /> : <Play size={18} aria-hidden />}Watch a sample check
             </button>
-            <a href="#/new" className="btn btn-quiet min-h-12 px-5 text-lg">Use my own documents</a>
+            <a href="#/new" className="btn btn-quiet min-h-12 px-5 text-lg">Check my own tender</a>
           </div>
+          <p className="mt-4 text-soft">Takes about ten seconds. No sign-up.</p>
           {error && <p role="alert" className="mt-4 flex gap-2 text-bad"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error}</p>}
         </div>
         <Illustration />
@@ -79,7 +82,7 @@ export function Home({ health }: { health: Health | null }) {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:pt-20" aria-labelledby="samples">
+      <section id="sample-checks" className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:pt-18" aria-labelledby="samples">
         <h2 id="samples" className="text-3xl font-bold">Three sample checks, three different answers</h2>
         <p className="mt-1 max-w-[70ch] text-soft">
           The tender and both businesses are fictional. A recorded run replays Gemini’s saved answers while every check runs again. A live run calls Gemini now and can take a few minutes when it is busy.
@@ -124,7 +127,7 @@ function Excerpt({ of, alt, after }: { of: keyof typeof illustration; alt: strin
       <img src={src} width={width} height={height} alt={alt} className="w-full" />
       {boxes.map((b, i) => (
         <span key={i} aria-hidden className="stroke stroke-slow absolute rounded-[2px] bg-mark mix-blend-multiply"
-          style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, animationDelay: `${after + i * 260}ms` }} />
+          style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, animationDelay: `${after + i * 120}ms` }} />
       ))}
     </div>
   )
@@ -134,14 +137,14 @@ function Illustration() {
   return (
     <figure className="panel overflow-hidden shadow-[0_18px_40px_-22px_rgb(17_26_44/0.35)]">
       <div className="px-5 pb-1 pt-4 font-semibold sm:px-7">The tender asks for</div>
-      <div className="px-2 sm:px-4">
-        <Excerpt of="clause" after={500} alt="Clause 3.2 of a sample tender, with ‘minimum average annual turnover of Rs. 50,00,000’ highlighted" />
+      <div className="overflow-hidden px-2 max-sm:[mask-image:linear-gradient(90deg,transparent,black_1.5rem)] sm:px-4 [&>div]:max-sm:-ml-[84%] [&>div]:max-sm:w-[184%]">
+        <Excerpt of="clause" after={225} alt="Clause 3.2 of a sample tender, with ‘minimum average annual turnover of Rs. 50,00,000’ highlighted" />
       </div>
       <div className="mt-2 border-t border-line px-5 pb-1 pt-4 font-semibold sm:px-7">The business can show</div>
-      <div className="mx-auto w-[88%] pb-1">
-        <Excerpt of="evidence" after={1300} alt="Sample turnover certificate with yearly figures of Rs. 36,80,000, Rs. 41,20,000 and Rs. 35,20,000 highlighted" />
+      <div className="mx-auto pb-1 max-sm:px-2 sm:w-[88%]">
+        <Excerpt of="evidence" after={585} alt="Sample turnover certificate with yearly figures of Rs. 36,80,000, Rs. 41,20,000 and Rs. 35,20,000 highlighted" />
       </div>
-      <figcaption className="stroke stroke-slow mt-3 bg-bad px-5 py-4 text-white sm:px-7" style={{ animationDelay: '2350ms' }}>
+      <figcaption className="stroke stroke-slow mt-3 bg-bad px-5 py-4 text-white sm:px-7" style={{ animationDelay: '1050ms' }}>
         <span className="text-xl font-bold">Not met: ₹12,26,667 short</span>
         <span className="block text-white/90">The average is ₹37,73,333. Fictional sample data.</span>
       </figcaption>

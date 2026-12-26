@@ -129,6 +129,7 @@ class Service:
     def scenarios(self) -> list[dict]:
         root = self.settings.samples_dir
         return [{"id": s.id, "title": s.title, "vendor": s.vendor, "story": s.story, "files": len(s.files(root)), "verdict": s.verdict,
+                 "paths": [{"role": role, "path": p.relative_to(root).as_posix()} for role, p in s.files(root)],
                  "recorded": s.recording(root).is_file()} for s in SCENARIOS.values()]
 
     def sample_file(self, relative: str) -> Path | None:

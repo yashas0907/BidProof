@@ -31,7 +31,19 @@ export const runSample = (scenario: string, mode: 'live' | 'recorded') =>
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, mode }),
   })
 export const pageUrl = (id: string, doc: string, page: number) => `/api/analyses/${id}/documents/${doc}/pages/${page}.png`
-export const exportUrl = (id: string, kind: 'pdf' | 'csv') => `/api/analyses/${id}/export.${kind}`
+
+async function fetchFile(path: string): Promise<{ blob: Blob; name: string }> {
+  let response: Response
+  try { response = await fetch(`/api${path}`) } catch { throw new ApiError('The BidProof server cannot be reached. Check your connection and try again.', 0) }
+  if (!response.ok) return read(response)
+  const name = /filename="?([^";]+)/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? path.split('/').pop()!
+  return { blob: await response.blob(), name }
+}
+export const exportFile = (id: string, kind: 'pdf' | 'csv') => fetchFile(`/analyses/${id}/export.${kind}`)
+export const getSampleFile = async (path: string) => {
+  const { blob } = await fetchFile(`/samples/files/${path}`)
+  return new File([blob], path.split('/').pop()!, { type: 'application/pdf', lastModified: 0 })
+}
 
 export function validateFile(file: File) {
   const form = new FormData()
