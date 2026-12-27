@@ -2,11 +2,28 @@
 
 **The AI tender-readiness agent for India's MSMEs.** BidProof reads a tender and a business's own documents, checks every clause, and answers one question with proof: bid, don't bid, or ask a person first.
 
+**Live demo: [bidproof-e488.onrender.com](https://bidproof-e488.onrender.com)**. No key and no sign-up needed.
+
 Built by team Hackbytes for the AI Agent Hackathon 2026 (Cosmicraft Labs × Unstop).
 
 ![The home page: a line runs from the headline through a tender clause and three yearly figures to the point where the proof ends](docs/images/home.jpg)
 
-**See it in one minute:** press **Watch a sample check**. It needs no key and no sign-up, and reaches a verdict in about ten seconds. Then open clause 3.5 in the list. The AI agent called the ISO certificate valid. BidProof's rules find that it expires 12 days before bids close, and overrule the agent.
+## Try the live demo
+
+**See it in one minute:** open [the live demo](https://bidproof-e488.onrender.com) and press **Watch a sample check**. It reaches a verdict in about ten seconds. Then open clause 3.5 in the list. The AI agent called the ISO certificate valid. BidProof's rules find that it expires 12 days before bids close, and overrule the agent.
+
+There are two ways to run a check. A recorded run is always labelled as recorded:
+
+| | Recorded run of a fictional sample | Live run, powered by Gemini |
+|---|---|---|
+| **What Gemini does** | Its saved answers from a real live run are replayed. Gemini is not called | Gemini reads the documents now and chooses each step |
+| **What BidProof does** | Tools, quotation checks, rules and the verdict all run again | The same tools, checks and rules |
+| **Documents** | A fictional tender and fictional businesses | The fictional samples, or PDFs you upload. Never upload confidential documents |
+| **Time** | About ten seconds | Usually one to three minutes |
+| **Depends on** | Only the BidProof server | Gemini's free service too, which can be slow, busy or out of quota |
+| **How to start** | **Watch a sample check**, or pick one of three under **Samples** | **Live run** under **Samples**, or **Check a tender** to upload PDFs |
+
+If nobody has used the demo for a while, its server may be asleep. It then needs about a minute to wake, so reload the page if it does not open at once.
 
 ## The problem
 
@@ -88,8 +105,8 @@ Three checks are ready on the home page, under **Samples**. **The tender, the au
 | Strong vendor, unclear clause | Needs human review | Clause 3.4 asks for "adequate" experience in the "recent past" |
 | Strong vendor, with corrigendum | Bid | The corrigendum gives clause 3.4 real numbers, and the vendor meets them |
 
-- **Live run** calls Gemini now. It needs a key on the server, and uses up part of the free quota.
-- **Recorded run** replays Gemini's saved answers from a real live run. Tools, quotation checks, rules and the verdict all run again. The interface labels it as recorded, and the agent record gives the date. A recording is refused if the sample files have changed since.
+- **Recorded run** is labelled as recorded, and the agent record gives the date of the original live run. A recording is refused if the sample files have changed since.
+- **Live run** needs a key on the server, and uses up part of the free quota.
 
 To test the upload, open **Check a tender** and press **Add sample files**, or use the PDFs in [`samples/`](samples). An uploaded check is always a live run.
 
@@ -130,7 +147,7 @@ The endpoints are described in [docs/API.md](docs/API.md), and interactively at 
 
 ## Deploy
 
-One container serves both the interface and the API.
+One container serves both the interface and the API. The [live demo](https://bidproof-e488.onrender.com) runs on Render.
 
 ```bash
 docker build -t bidproof .
