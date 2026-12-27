@@ -2,7 +2,7 @@ import { ChevronDown, Gavel } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { pageUrl } from '../api'
 import { byUrgency, clauseNo, evidenceOf, plural, STATUS_LABEL } from '../lib'
-import type { Analysis, Doc, Status } from '../types'
+import type { Analysis, Citation, Doc, Evidence, Status } from '../types'
 import { FullPage } from './PageProof'
 import { LINE, LOOK, StatusIcon, StatusTag } from './Status'
 import { bend, sweep, type Tie, Ties } from './Ties'
@@ -10,6 +10,22 @@ import { bend, sweep, type Tie, Ties } from './Ties'
 type Row = ReturnType<typeof byUrgency>[number]
 const papersOf = (a: Analysis, row: Row) => [...new Set(evidenceOf(a, row.finding).map((e) => e.document_id))]
 const bare = (d: Doc) => d.filename.replace(/\.pdf$/i, '')
+
+/**
+ * The words that decided a clause, taken from the verified quotations: the facts, or the number of the paper if it had to be
+ * there and nothing more. A quotation of several lines is cut to the line that tells most, and never changed.
+ */
+export function decidingWords(items: Evidence[]): string[] {
+  const proof = items.filter((e) => e.citation.verified)
+  const facts = proof.filter((e) => e.kind !== 'identity')
+  return (facts.length ? facts : proof).map((e) => {
+    const lines = e.citation.quote.split(/\r?\n/).filter((l) => l.trim())
+    return (e.kind === 'identity' ? lines.at(-1) : lines[0]) ?? ''
+  })
+}
+
+/** A page to open in full, with its verified quotations. */
+interface Opened { doc: string; page: number; citations?: Citation[] }
 
 /** The line of a status: yellow holds, a cross is a refusal by the rule, a broken line is open. */
 const lineOf = (status: Status) => ({ color: LINE[status], width: status === 'supported' ? 5 : 3.5, dashed: status !== 'supported' && status !== 'not_met', cut: status === 'not_met' })
@@ -26,7 +42,7 @@ export function EvidenceMap({ a, title, onOpen }: { a: Analysis; title: ReactNod
   const rows = useMemo(() => byUrgency(a), [a])
   const [only, setOnly] = useState<Status | null>(null)
   const [all, setAll] = useState(false)
-  const [page, setPage] = useState<string | null>(null)
+  const [page, setPage] = useState<Opened | null>(null)
   const shown = rows.filter((r) => !only || r.finding.status === only)
   const [open, proven, desirable] = [
     shown.filter((r) => r.requirement.mandatory && r.finding.status !== 'supported'),
@@ -38,7 +54,6 @@ export function EvidenceMap({ a, title, onOpen }: { a: Analysis; title: ReactNod
   const vendor = a.documents.filter((d) => d.role === 'vendor')
   const used = new Set(rows.flatMap((r) => papersOf(a, r)))
   const spare = vendor.filter((d) => !used.has(d.id))
-  const seen = new Set<string>() // a paper shows its first page once, and only its name after that
 
   const ties = visible.flatMap((r, i): Tie[] => {
     const look = { ...lineOf(r.finding.status), delay: 80 + Math.min(i, 12) * 40 }
@@ -71,14 +86,10 @@ export function EvidenceMap({ a, title, onOpen }: { a: Analysis; title: ReactNod
           {g === 1 && folded && <button type="button" onClick={() => setAll(true)} className="btn btn-ghost"><ChevronDown size={18} aria-hidden />Show all {proven.length} proven clauses</button>}
           {list.length > 0 && <ul className={g === 1 ? 'divide-y divide-desk-line/60 border-y border-desk-line/60' : 'space-y-2'}>
             {list.map((row) => (
-              <li key={row.requirement.id} className="grid items-center md:grid-cols-[minmax(0,1.9fr)_minmax(4rem,0.42fr)_minmax(0,1fr)]">
+              <li key={row.requirement.id} className="grid items-center md:grid-cols-[minmax(0,1.6fr)_minmax(3.5rem,0.36fr)_minmax(0,1.15fr)]">
                 <Slip a={a} row={row} quiet={g === 1} onOpen={onOpen} />
-                <div className={`flex-col gap-1.5 py-1.5 max-md:hidden md:col-start-3 md:flex ${g === 1 ? 'min-h-15 justify-center' : ''}`}>
-                  {papersOf(a, row).map((id) => {
-                    const first = !seen.has(id)
-                    seen.add(id)
-                    return <Paper key={id} a={a} d={vendor.find((d) => d.id === id)} tie={`row-${row.requirement.id}:${id}`} first={first} onOpen={() => setPage(id)} />
-                  })}
+                <div className={`flex-col gap-1.5 max-md:hidden md:col-start-3 md:flex ${g === 1 ? 'min-h-18 justify-center' : 'py-1.5'}`}>
+                  {papersOf(a, row).map((id) => <Paper key={id} a={a} row={row} d={vendor.find((d) => d.id === id)} onOpen={setPage} />)}
                   {!papersOf(a, row).length && <p data-tie={`row-${row.requirement.id}:none`} className={LOOK[row.finding.status].lit}>No paper proves it</p>}
                 </div>
               </li>
@@ -87,9 +98,9 @@ export function EvidenceMap({ a, title, onOpen }: { a: Analysis; title: ReactNod
         </section>
       ))}
       {!only && spare.length > 0 && (
-        <p className="mt-6 text-desk-soft">Not needed by any clause: {spare.map((d, i) => <span key={d.id}>{i > 0 && ', '}<button type="button" onClick={() => setPage(d.id)} className="underline hover:text-white">{bare(d)}</button></span>)}.</p>
+        <p className="mt-6 text-desk-soft">Not needed by any clause: {spare.map((d, i) => <span key={d.id}>{i > 0 && ', '}<button type="button" onClick={() => setPage({ doc: d.id, page: 1 })} className="underline hover:text-white">{bare(d)}</button></span>)}.</p>
       )}
-      {page && <FullPage a={a} doc={page} page={1} onClose={() => setPage(null)} />}
+      {page && <FullPage a={a} {...page} onClose={() => setPage(null)} />}
     </div>
   )
 }
@@ -103,17 +114,30 @@ function Sign({ status }: { status: Status }) {
   )
 }
 
-function Paper({ a, d, tie, first, onOpen }: { a: Analysis; d?: Doc; tie: string; first: boolean; onOpen: () => void }) {
+/** The end of a line: the words that decided the clause, and the paper they stand in. A press opens that page with the words marked. */
+function Paper({ a, row, d, live = false, onOpen }: { a: Analysis; row: Row; d?: Doc; live?: boolean; onOpen: (page: Opened) => void }) {
   if (!d) return null
+  const items = evidenceOf(a, row.finding).filter((e) => e.document_id === d.id)
+  const words = decidingWords(items)
+  const page = (items.find((e) => e.citation.verified && e.kind !== 'identity') ?? items[0]).citation.page
+  const most = live ? 1 : 3 // during a run every clause keeps to one line, so that the list stands still
   return (
-    <button type="button" data-tie={tie} onClick={onOpen} aria-label={`Open ${d.filename}`} className={`group flex w-full items-center gap-3 rounded-control text-left ${first ? '' : 'min-h-9 pl-2.5'}`}>
-      {first && <Thumb a={a} doc={d.id} page={1} className="w-20 !aspect-[8/5] max-lg:w-14" />}
-      <span className="min-w-0">
-        <span className="block truncate font-[660] group-hover:underline">{bare(d)}</span>
-        <span className="block text-[0.95rem] leading-tight text-desk-soft">{first ? plural(d.pages.length, 'page') : 'shown above'}</span>
+    <button type="button" onClick={() => onOpen({ doc: d.id, page, citations: items.map((e) => e.citation).filter((c) => c.verified && c.page === page) })}
+      className={`group relative flex w-full flex-col items-start text-left ${live ? 'lay' : 'pt-[1.3rem]'}`}>
+      <span data-tie={`row-${row.requirement.id}:${d.id}`} className="flex max-w-full flex-col items-start gap-[3px]">{words.slice(0, most).map((w, i) => <Mark key={i}>{w}</Mark>)}</span>
+      <span className={`mt-0.5 flex max-w-full px-2 text-[0.95rem] leading-[1.2rem] text-desk-soft group-hover:text-white ${live ? 'absolute left-0 top-full' : ''}`}>
+        {words.length > most && <span className="shrink-0">+{words.length - most} more in&nbsp;</span>}<span className="truncate group-hover:underline">{bare(d)}</span><span className="shrink-0">, {pagesOf(items)}</span>
       </span>
     </button>
   )
+}
+
+const pagesOf = (items: Evidence[]) => { const pages = [...new Set(items.map((e) => e.citation.page))]; return `${pages.length > 1 ? 'pages' : 'page'} ${pages.join(', ')}` }
+
+/** Marked words on one line. Where they are too long, a number at the end stays, because it is what people compare. */
+function Mark({ children }: { children: string }) {
+  const [, start, end] = /^(.* )((?=\S*\d)\S{8,})$/s.exec(children) ?? [null, children, '']
+  return <mark className="doc flex w-fit max-w-full whitespace-pre ink-mark px-2 py-px text-[1.12rem] leading-normal text-ink"><span className="overflow-hidden text-ellipsis">{start}</span>{end && <span className="shrink-0">{end}</span>}</mark>
 }
 
 /** A small picture of a real page. */
@@ -124,8 +148,8 @@ export function Thumb({ a, doc, page, className = '' }: { a: Analysis; doc: stri
 /** One clause. A problem lies on the desk as a white slip and says why. A proven clause stays quiet. */
 function Slip({ a, row, quiet, onOpen }: { a: Analysis; row: Row; quiet: boolean; onOpen: (id: string) => void }) {
   const { requirement: r, finding: f } = row
-  const proof = evidenceOf(a, f)[0]
-  const file = proof && a.documents.find((d) => d.id === proof.document_id)?.filename
+  const proof = evidenceOf(a, f)
+  const file = proof[0] && a.documents.find((d) => d.id === proof[0].document_id)
   return (
     <button type="button" data-tie={`row-${r.id}`} onClick={() => onOpen(r.id)}
       className={`flex w-full items-center gap-3 text-left ${quiet ? 'group min-h-14 py-2 pr-3 sm:pr-4' : 'sheet px-3.5 py-3 shadow-slip transition-shadow hover:shadow-[0_0_0_3px_var(--color-desk),0_0_0_5px_#fff] sm:px-4'}`}>
@@ -135,8 +159,9 @@ function Slip({ a, row, quiet, onOpen }: { a: Analysis; row: Row; quiet: boolean
         {!quiet && <span className="mt-0.5 block leading-snug text-soft">{f.explanation || 'This clause was not assessed.'}</span>}
         {f.overruled && <span className={`mt-0.5 flex items-center gap-1.5 font-[660] ${quiet ? '' : LOOK[f.status].text}`}><Gavel size={16} className="shrink-0" aria-hidden />Gemini had accepted it. The rule overruled that.</span>}
         {file && (
-          <span className={`mt-1 flex items-center gap-2 text-[0.95rem] md:sr-only ${quiet ? 'text-desk-soft' : ''}`}>
-            <span aria-hidden className="h-[5px] w-6 shrink-0" style={{ background: LINE[f.status] }} /><span className="truncate">Page {proof.citation.page} of {file}</span>
+          <span className={`mt-1.5 block text-[0.95rem] md:hidden ${quiet ? 'text-desk-soft' : 'text-soft'}`}>
+            <span className="line-clamp-2"><mark className="doc box-decoration-clone ink-mark px-1.5 py-px text-[1.08rem] leading-normal text-ink">{decidingWords(proof)[0]}</mark></span>
+            <span className="mt-0.5 block truncate">{proof.length > 1 && decidingWords(proof).length > 1 ? `+${decidingWords(proof).length - 1} more in ` : ''}{bare(file)}, {pagesOf(proof.filter((e) => e.document_id === file.id))}</span>
           </span>
         )}
       </span>
@@ -148,7 +173,7 @@ function Slip({ a, row, quiet, onOpen }: { a: Analysis; row: Row; quiet: boolean
 
 /** The same map while the agent works. Each paper leaves the pile and lies down beside its clause at the moment it is matched. */
 export function LiveMap({ a }: { a: Analysis }) {
-  const [page, setPage] = useState<string | null>(null)
+  const [page, setPage] = useState<Opened | null>(null)
   const rows = a.requirements.map((requirement) => ({ requirement, finding: a.findings.find((f) => f.requirement_id === requirement.id)! })).filter((r) => r.finding)
   const vendor = a.documents.filter((d) => d.role === 'vendor')
   const used = new Set(rows.flatMap((r) => papersOf(a, r)))
@@ -181,20 +206,16 @@ export function LiveMap({ a }: { a: Analysis }) {
                 <span className="min-w-0 flex-1 font-[680] leading-snug">{r.title}{papers[0] && <span className="block truncate text-[0.95rem] font-normal text-soft md:hidden">{bare(papers[0])}</span>}</span>
                 {f.status === 'pending' ? <span className="shrink-0 text-[0.95rem] text-desk-soft">Not checked yet</span> : <span className="stroke shrink-0"><StatusTag status={f.status} /></span>}
               </div>
-              <div className="flex flex-col justify-center gap-1 max-md:hidden md:col-start-3">
-                {papers.map((d) => (
-                  <button key={d.id} type="button" data-tie={`row-${r.id}:${d.id}`} onClick={() => setPage(d.id)} aria-label={`Open ${d.filename}`} className="lay group flex min-h-11 w-full items-center gap-2.5 text-left">
-                    <Thumb a={a} doc={d.id} page={1} className="w-14 !aspect-[8/5]" /><span className="min-w-0 truncate font-[660] group-hover:underline">{bare(d)}</span>
-                  </button>
-                ))}
+              <div className="flex flex-col justify-center gap-6 max-md:hidden md:col-start-3">
+                {papers.map((d) => <Paper key={d.id} a={a} row={row} d={d} live onOpen={setPage} />)}
                 {f.status !== 'pending' && !papers.length && <p data-tie={`row-${r.id}:none`} className={`appear ${LOOK[f.status].lit}`}>No paper proves it</p>}
               </div>
             </li>
           )
         })}
       </ul>
-      {page && <FullPage a={a} doc={page} page={1} onClose={() => setPage(null)} />}
+      {page && <FullPage a={a} {...page} onClose={() => setPage(null)} />}
     </div>
   )
 }
-const LIVE = 'grid items-center md:grid-cols-[minmax(0,1.7fr)_minmax(3.5rem,0.4fr)_minmax(0,1fr)]'
+const LIVE = 'grid items-center md:grid-cols-[minmax(0,1.5fr)_minmax(3rem,0.32fr)_minmax(0,1.1fr)]'

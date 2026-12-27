@@ -1,14 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { byUrgency, daysBetween, formatDay } from './lib'
 import { App } from './App'
 import { byDate } from './components/ActionPlan'
+import { decidingWords } from './components/EvidenceMap'
 import { areaAround, mainBoxes } from './components/PageProof'
 import { stagesOf } from './components/RunView'
 import { bend } from './components/Ties'
 import { reach } from './components/Status'
 import { NewAnalysis } from './pages/New'
-import type { ActionItem, Analysis, Finding, Health, Requirement, Status, TraceEvent } from './types'
+import type { ActionItem, Analysis, Evidence, Finding, Health, Requirement, Status, TraceEvent } from './types'
 
 const HEALTH: Health = { live_available: true, model: 'm', limits: { max_file_mb: 1, max_files: 5, max_pages: 9 }, retention_hours: 24 }
 const cite = { document_id: 'T1', page: 1, quote: 'The bidder shall', verified: true, failure: null, corrected_from_page: null, expanded: false, boxes: [] }
@@ -86,7 +87,7 @@ test('a finished run shows the verdict, and says when rules overruled the agent'
   await screen.findByRole('heading', { name: 'Don’t bid' })
   screen.getByText(/fixed rules settled the remaining clauses/)
   fireEvent.click(screen.getByRole('button', { name: 'See the proof' }))
-  expect((await screen.findByText('overruled by the rule')).closest('h3')?.textContent).toBe('Gemini’s reading, overruled by the rule')
+  expect((await screen.findByText('overruled by the rule')).closest('h2')?.textContent).toBe('Gemini’s reading, overruled by the rule')
   expect(screen.getByText('“It looks valid.”').tagName).toBe('DEL')
   screen.getByText('Nothing in the upload proves this clause.')
 })
@@ -195,6 +196,33 @@ test('a rendering error leaves a way out instead of a blank page', async () => {
   openCheck()
   await screen.findByRole('heading', { name: 'This page could not be shown' })
   screen.getByRole('link', { name: 'BidProof home' })
+})
+
+test('a sleeping server is explained, and the sample starts by itself once it is up', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let asleep = true
+  const sent: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/samples/run') { sent.push(url); return asleep ? new Response('<html>Bad gateway</html>', { status: 502 }) : reply({ id: 'x' }) }
+    return url === '/api/health' ? reply(HEALTH) : url === '/api/samples' ? reply([]) : reply(analysis({ status: 'running' }))
+  }))
+  location.hash = '#/'
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Watch a sample check' }))
+  await act(() => vi.advanceTimersByTimeAsync(4100))
+  expect(screen.getAllByRole('status')[0].textContent).toContain('about a minute to start')
+  asleep = false
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  await waitFor(() => expect(location.hash).toBe('#/a/x'))
+  expect(sent.length).toBe(2)
+  vi.useRealTimers()
+})
+
+test('the words beside a clause are the ones that decided it', () => {
+  const e = (kind: string, quote: string, verified = true) => ({ kind, citation: { ...cite, quote, verified } }) as unknown as Evidence
+  expect(decidingWords([e('identity', 'Certificate number 7'), e('validity', 'Valid until 10 January 2027')])).toEqual(['Valid until 10 January 2027'])
+  expect(decidingWords([e('identity', 'PAN card\r\nPermanent Account Number ZZZFS0000A')])).toEqual(['Permanent Account Number ZZZFS0000A'])
+  expect(decidingWords([e('work_order', 'Order number 1\nOrder value Rs. 5'), e('work_order', 'Not on the page', false)])).toEqual(['Order number 1'])
 })
 
 test('a stage of a run is ticked only when the record shows that it happened', () => {

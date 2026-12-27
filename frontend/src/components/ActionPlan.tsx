@@ -24,7 +24,7 @@ const short = (iso: string) => formatDay(iso).replace(/ \d{4}$/, '')
 export function ActionPlan({ a, onOpen }: { a: Analysis; onOpen: (id: string) => void }) {
   const groups = byDate(a.actions)
   return (
-    <div className="wrap grid items-start gap-x-16 gap-y-12 pb-16 pt-9 lg:grid-cols-[minmax(0,1fr)_25rem]">
+    <div className="wrap grid items-start gap-x-16 gap-y-12 pb-16 pt-9 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem] short:pt-6">
       <section aria-labelledby="steps">
         <h1 id="steps" className="display text-[clamp(2.3rem,4.2vw,3.7rem)]">{a.actions.length ? `${plural(a.actions.length, 'step')}, by date` : a.readiness?.verdict === 'BID' ? 'Nothing is left to do' : 'No step was found'}</h1>
         <Runway a={a} />
@@ -82,11 +82,11 @@ function Runway({ a }: { a: Analysis }) {
       <div aria-hidden className="relative h-12 text-white lg:h-[3.4rem]">
         <div className="absolute inset-0 flex [clip-path:polygon(0.35rem_0,100%_0,100%_100%,0_100%)]">
           {share !== null && <div className="bg-ask" style={{ width: `${share}%` }} />}
-          <div className="flex-1 bg-desk" />
+          <div className="flex-1 bg-ink" />
         </div>
         <div className="absolute inset-0 flex items-center text-[1.12rem] leading-tight">
-          {share !== null && <span className="overflow-hidden whitespace-nowrap pl-4" style={{ width: `${share}%` }}>{share > 18 && <><strong>{plural(until, 'day')}</strong><span className="max-sm:hidden"> to ask questions</span></>}</span>}
-          <span className="flex-1 whitespace-nowrap pr-4 text-right">{share === null ? <><strong>{plural(total, 'day')}</strong> until bids close</> : <><strong>{total - until} more</strong><span className="max-sm:hidden"> to finish the papers</span></>}</span>
+          {share !== null && <span className="@container overflow-hidden whitespace-nowrap" style={{ width: `${share}%` }}>{share > 18 && <span className="pl-4"><strong>{plural(until, 'day')}</strong><span className="hidden @[13.5rem]:inline"> to ask questions</span></span>}</span>}
+          <span className="@container flex-1 whitespace-nowrap text-right"><span className="pr-4">{share === null ? <><strong>{plural(total, 'day')}</strong> until bids close</> : <><strong>{total - until} more</strong><span className="hidden @[15rem]:inline"> to finish the papers</span></>}</span></span>
         </div>
       </div>
       <div aria-hidden className="relative mt-1.5 flex justify-between text-soft">

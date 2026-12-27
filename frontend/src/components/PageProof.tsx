@@ -99,15 +99,15 @@ function Page({ a, sheet, area, onLoaded }: { a: Analysis; sheet: Sheet; area: A
   useEffect(remeasure, [state, area])
   const size = a.documents.find((d) => d.id === sheet.doc)?.pages[sheet.page - 1] ?? { width: 210, height: 297 }
   return (
-    <div className="relative overflow-hidden bg-sheet" style={state === 'failed' ? undefined : { aspectRatio: `${size.width * area.w} / ${size.height * area.h}` }}>
+    <div className="relative overflow-hidden" style={state === 'failed' ? undefined : { aspectRatio: `${size.width * area.w} / ${size.height * area.h}` }}>
       {state === 'loading' && <div className="pulse absolute inset-0 bg-paper" role="status" aria-label="Loading the page" />}
       {state === 'failed' && <p className="max-w-[18rem] py-5 text-soft" style={{ marginLeft: share(Math.min(0.35, Math.max(0.03, (leftOf(sheet) - area.x) / area.w))) }}>This page image could not be loaded. Reload to try again.</p>}
       <img src={pageUrl(a.id, sheet.doc, sheet.page)} alt={`${docName(a, sheet.doc)}, page ${sheet.page}`}
         onLoad={(e) => { onLoaded?.(e.currentTarget); setState('ready') }} onError={() => setState('failed')}
-        className={`absolute max-w-none ${state === 'ready' ? '' : 'invisible'}`}
+        className={`absolute max-w-none mix-blend-multiply ${state === 'ready' ? '' : 'invisible'}`}
         style={{ width: share(1 / area.w), height: share(1 / area.h), left: share(-area.x / area.w), top: share(-area.y / area.h) }} />
       {state === 'ready' && boxesOf(sheet).map((b, i) => (
-        <span key={i} aria-hidden className="stroke chisel absolute bg-mark mix-blend-multiply"
+        <span key={i} aria-hidden className="stroke chisel ink-mark absolute mix-blend-multiply"
           style={{ left: share((b.x - area.x) / area.w), top: share((b.y - area.y) / area.h), width: share(b.w / area.w), height: share(b.h / area.h), animationDelay: `${Math.min(i, 6) * 90}ms` }} />
       ))}
     </div>
@@ -144,30 +144,33 @@ export function PageProof({ a, citations, title, air, tie }: { a: Analysis; cita
   if (!sheet) return null
   const name = docName(a, sheet.doc)
   const wrongPage = sheet.citations.some((c) => c.corrected_from_page !== null)
+  const pages = a.documents.find((d) => d.id === sheet.doc)?.pages.length ?? 1
   const sameFile = sheets.every((s) => s.doc === sheet.doc)
 
   return (
-    <section className="sheet pb-2 shadow-sheet" aria-label={title}>
-      <h3 className="px-4 pt-3 text-[1.05rem] font-[700] sm:px-5">{title}</h3>
+    <section className={`sheet @container pb-2 ${pages > 1 ? 'stack' : 'shadow-sheet'}`} aria-label={title}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 px-4 pt-1 sm:px-5 @[30rem]:flex-nowrap">
+        <h2 className="shrink-0 pt-1.5 text-[1.05rem] font-[700] @[30rem]:pt-0">{title}</h2>
+        <p className="flex min-h-11 min-w-0 items-center gap-1.5 text-[0.95rem] text-soft max-sm:-mb-1">
+          <CircleCheck size={17} strokeWidth={2.4} className="shrink-0 text-ok" aria-hidden /><span className="shrink-0">Word for word on</span>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Open page ${sheet.page} of ${name} in full`} className="link inline-flex min-h-11 min-w-0 items-center gap-1">
+            <span className="shrink-0">page {sheet.page}</span><span className="truncate font-normal">of {name.replace(/\.pdf$/i, '')}</span><Maximize2 size={14} className="ml-0.5 shrink-0" aria-hidden />
+          </button>
+        </p>
+      </div>
       {sheets.length > 1 && (
-        <div className="mb-3 mt-2 flex flex-wrap gap-2 px-4 sm:px-5" role="group" aria-label="Pages with evidence">
+        <div className="mb-3 mt-1 flex flex-wrap gap-2 px-4 sm:px-5" role="group" aria-label="Pages with evidence">
           {sheets.map((s, i) => (
             <button key={`${s.doc}:${s.page}`} type="button" aria-pressed={s === sheet} onClick={() => setIndex(i)}
-              className={`min-h-11 rounded-control border px-3.5 pointer-fine:min-h-9 ${s === sheet ? 'border-stamp bg-stamp-tint font-[660] text-stamp-deep' : 'border-line text-soft hover:border-stamp hover:text-stamp'}`}>
+              className={`min-h-11 rounded-control border px-3.5 pointer-fine:min-h-9 ${s === sheet ? 'border-press bg-press-tint font-[660] text-press-deep' : 'border-line text-soft hover:border-press hover:text-press'}`}>
               {sameFile ? `Page ${s.page}` : `${docName(a, s.doc).replace(/\.pdf$/i, '').slice(0, 24)}, page ${s.page}`}
             </button>
           ))}
         </div>
       )}
-      <ul className={`doc mt-1.5 space-y-1 px-4 leading-[1.42] sm:px-5 ${sheet.citations.some((c) => c.quote.length > 150) ? 'text-[1.16rem]' : 'text-[1.28rem]'}`}>
-        {sheet.citations.map((c, i) => <li key={i} className={isTable(c.quote) ? 'whitespace-pre-line' : ''}><mark data-tie={`${tie}-${i}`} data-lines className="box-decoration-clone bg-mark px-1 py-px text-ink">{c.quote}</mark></li>)}
+      <ul className={`doc mb-3 mt-0.5 space-y-1 short:mb-1.5 px-4 leading-[1.42] sm:px-5 ${sheet.citations.some((c) => c.quote.length > 150) ? 'text-[1.16rem]' : 'text-[1.28rem]'}`}>
+        {sheet.citations.map((c, i) => <li key={i} className={isTable(c.quote) ? 'whitespace-pre-line' : ''}><mark data-tie={`${tie}-${i}`} data-lines className="ink-mark box-decoration-clone px-1 py-px text-ink">{c.quote}</mark></li>)}
       </ul>
-      <p className="mt-1.5 flex min-h-11 items-center gap-1.5 px-4 text-[0.95rem] text-soft sm:px-5">
-        <CircleCheck size={17} strokeWidth={2.4} className="shrink-0 text-ok" aria-hidden /><span className="shrink-0">Found word for word on</span>
-        <button type="button" onClick={() => setOpen(true)} aria-label={`Open page ${sheet.page} of ${name} in full`} className="link inline-flex min-h-11 min-w-0 items-center gap-1">
-          <span className="shrink-0">page {sheet.page}</span><span className="hidden truncate font-normal sm:inline">of {name}</span><Maximize2 size={14} className="ml-0.5 shrink-0" aria-hidden />
-        </button>
-      </p>
       <div ref={view} {...(scrolls ? { tabIndex: 0, role: 'group', 'aria-label': `Page ${sheet.page} of ${name}, scrolls` } : {})}
         className="max-h-[19rem] overflow-auto overscroll-x-contain px-1 [scrollbar-width:thin] sm:px-1.5">
         <div className="min-w-[31rem] cursor-zoom-in sm:min-w-0" onClick={() => setOpen(true)}><Page key={`${sheet.doc}:${sheet.page}`} a={a} sheet={sheet} area={area} onLoaded={(image) => setExact({ sheet, area: snap(image, rough, focusOf(sheet)) })} /></div>
@@ -210,7 +213,7 @@ export function FullPage({ a, doc, page, citations = [], onClose }: { a: Analysi
   )
   return (
     <dialog ref={dialog} onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()} aria-label={`${name}, page ${at}`}
-      className="m-auto max-h-[94dvh] w-[min(96vw,56rem)] overflow-hidden rounded-sheet bg-sheet p-0 text-ink shadow-sheet backdrop:bg-desk-deep/75">
+      className="m-auto max-h-[94dvh] w-[min(96vw,56rem)] overflow-hidden sheet p-0 shadow-sheet backdrop:bg-desk-deep/75">
       <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2 sm:px-4">
         <h2 className="flex min-w-0 flex-1 gap-2"><span className="truncate font-[660]">{name}</span><span className="shrink-0 text-soft">page {at} of {count}</span></h2>
         {count > 1 && <>{turn(-1, 'Previous page', <ArrowLeft size={18} aria-hidden />)}{turn(1, 'Next page', <ArrowRight size={18} aria-hidden />)}</>}

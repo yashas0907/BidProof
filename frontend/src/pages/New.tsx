@@ -77,15 +77,15 @@ export function NewAnalysis({ health }: { health: Health | null }) {
   })
 
   return (
-    <div className="on-desk flex-1 pb-16 pt-8">
+    <div className="on-desk flex-1 pb-16 pt-8 short:pb-8 short:pt-3">
       <div className="wrap relative isolate">
         <Ties ties={[line('tender', good(tender).length > 0), line('vendor', good(vendor).length > 0)]} />
-        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 lg:flex-nowrap">
           <div>
-            <h1 className="display text-[clamp(2.9rem,5vw,4.2rem)]">Check a tender</h1>
+            <h1 className="display text-[clamp(2.9rem,5vw,4.2rem)] short:text-[2.9rem]">Check a tender</h1>
             <p className="mt-2.5 max-w-[62ch] text-lg text-desk-soft">Drop in the tender and the papers you would send with your bid. PDF only, up to {max}&nbsp;MB each.</p>
           </div>
-          <div className="max-w-[24rem]">
+          <div className="max-w-[24rem] lg:shrink-0">
             <button type="button" onClick={addSample} disabled={added || sample === 'busy' || progress !== null} className="btn btn-ghost">
               {sample === 'busy' ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : added ? <FileCheck2 size={18} aria-hidden /> : <FilePlus2 size={18} aria-hidden />}
               {sample === 'busy' ? 'Adding…' : added ? 'Sample files added' : 'Add sample files'}
@@ -93,14 +93,14 @@ export function NewAnalysis({ health }: { health: Health | null }) {
             <p className="mt-1.5 text-[0.95rem] text-desk-soft">{added ? 'Confirm the note below, then start. This will be a live run.' : 'Nothing at hand? Use a fictional tender and business.'}</p>
           </div>
         </div>
-        <div className="mt-7 grid gap-y-5 lg:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
+        <div className="mt-7 grid gap-y-5 short:mt-5 lg:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
           <Drop tie="tender" title="Tender" hint="Add any corrigendum too." usual={['Tender document', 'Corrigendum']} items={tender} setItems={setTender} max={max} />
           <div data-tie="gutter" className="hidden self-stretch lg:block" aria-hidden />
           <Drop tie="vendor" title="Your documents" hint="Everything you would send with the bid." usual={['GST registration', 'PAN card', 'Udyam', 'Turnover certificate', 'Licences', 'Work orders', 'ISO certificate', 'Declarations']} items={vendor} setItems={setVendor} max={max} />
         </div>
-        <section data-tie="start" className="sheet mt-5 grid items-center gap-x-10 gap-y-4 p-5 shadow-sheet lg:mt-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:p-6" aria-label="Start">
+        <section data-tie="start" className="sheet mt-5 grid items-center gap-x-10 gap-y-4 p-5 shadow-sheet lg:mt-9 lg:grid-cols-[minmax(0,1fr)_auto] lg:p-6 short:mt-8 short:py-4" aria-label="Start">
           <label className="flex cursor-pointer gap-3">
-            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-stamp" />
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-press" />
             <span className="max-w-[80ch]">
               <span className="font-[680]">I will not upload confidential documents.</span>{' '}
               <span className="text-soft">Text from these files goes to Google Gemini’s free service, and Google may use it to improve its products. Files are deleted from this server after {health?.retention_hours ?? 24} hours, or when you delete the check.</span>
@@ -137,17 +137,17 @@ function Drop({ tie, title, hint, usual, items, setItems, max }: { tie: string; 
     <section data-tie={tie} aria-labelledby={id} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}
       className={`rounded-sheet border-2 p-4 transition-colors sm:p-5 ${over ? 'border-white bg-white/15' : items.length ? 'border-desk-line' : 'border-dashed border-desk-line'}`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="flex items-start justify-between gap-x-4 gap-y-3 max-sm:flex-col">
         <div>
           <h2 id={id} className="heading text-[1.6rem]">{title}</h2>
           <p className="text-desk-soft">{hint}</p>
         </div>
-        <button type="button" onClick={() => input.current?.click()} className={`btn max-sm:w-full ${items.length ? 'btn-ghost' : 'btn-light'}`}><Plus size={19} aria-hidden />{items.length ? 'Add more PDFs' : 'Choose PDFs'}</button>
+        <button type="button" onClick={() => input.current?.click()} className={`btn shrink-0 whitespace-nowrap max-sm:w-full ${items.length ? 'btn-ghost' : 'btn-light'}`}><Plus size={19} aria-hidden />{items.length ? 'Add more PDFs' : 'Choose PDFs'}</button>
       </div>
       <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => add(e.target.files)} aria-label={`${title} files`} />
       {items.length === 0 ? (
-        <ul className={`mt-4 max-sm:hidden ${tie === 'tender' ? LARGE : PAGES}`} aria-label="Usual files">
-          {usual.map((x) => <li key={x} className="grid aspect-[210/260] place-items-center rounded-[3px] border-2 border-dashed border-desk-line/70 p-1.5 text-center text-[0.95rem] leading-tight text-desk-soft">{x}</li>)}
+        <ul className={`mt-4 max-sm:hidden grid gap-3 ${tie === 'tender' ? 'grid-cols-2' : 'grid-cols-4'}`} aria-label="Usual files">
+          {usual.map((x) => <li key={x} className="grid aspect-[210/150] place-items-center rounded-[3px] border-2 border-dashed border-desk-line/70 p-1.5 text-center text-[0.95rem] leading-tight text-desk-soft">{x}</li>)}
         </ul>
       ) : (
         <ul className={`mt-4 ${tie === 'tender' ? LARGE : PAGES}`}>

@@ -7,7 +7,7 @@ import { Proof } from '../components/Proof'
 import { RunView } from '../components/RunView'
 import { VERDICT_LOOK } from '../components/Status'
 import { Verdict } from '../components/Verdict'
-import { formatDay, isRunning, navigate, remember, VERDICT_LABEL } from '../lib'
+import { formatDay, isRunning, LATE, navigate, remember, useLate, VERDICT_LABEL } from '../lib'
 import type { Analysis } from '../types'
 
 const TABS = [['verdict', 'Verdict'], ['proof', 'Proof'], ['actions', 'Action plan'], ['log', 'Agent record']] as const
@@ -51,9 +51,11 @@ export function AnalysisPage({ id, tab, clause }: { id: string; tab?: string; cl
     return () => { stop = true; clearTimeout(timer) }
   }, [id, round])
 
-  if (error) return <Message title={error.status === 404 ? 'This check is gone' : 'Connection lost'} text={error.status === 404 ? 'It was deleted, or it was older than the storage limit. Start a new one.' : error.message}
+  const late = useLate(!a && !error)
+
+  if (error) return <Message title={error.status === 404 ? 'This check is gone' : 'Connection lost'} text={error.status === 404 ? 'It was deleted, or the server has cleared it. Checks are kept for a day at most. Start a new one.' : error.message}
     action={error.status === 404 ? <a href="#/new" className="btn btn-primary">Check a tender</a> : <button type="button" className="btn btn-primary" onClick={() => { setError(null); setRound((r) => r + 1) }}>Try again</button>} />
-  if (!a) return <div className="on-desk flex-1" role="status" aria-label="Loading"><div className="wrap py-8"><div className="pulse h-16 max-w-2xl rounded-sheet bg-white/15" /><div className="pulse mt-6 h-96 rounded-sheet bg-white/15" /></div></div>
+  if (!a) return <div className="on-desk flex-1" role="status" aria-label="Loading"><div className="wrap py-8">{late && <p className="mb-6 text-lg">{LATE}</p>}<div className="pulse h-16 max-w-2xl rounded-sheet bg-white/15" /><div className="pulse mt-6 h-96 rounded-sheet bg-white/15" /></div></div>
   if (isRunning(a)) return <RunView a={a} />
   if (!a.readiness) return <Failed a={a} onRetry={() => setRound((r) => r + 1)} />
   return <Result a={a} fresh={watched.current} tab={tab} clause={decode(clause)} onRetry={() => setRound((r) => r + 1)} />
@@ -118,21 +120,21 @@ function Result({ a, fresh, tab: wanted, clause, onRetry }: { a: Analysis; fresh
 
   return (
     <>
-      <div className="sticky top-0 z-20 border-b border-line bg-sheet">
-        <div className="wrap flex items-center justify-between gap-x-8">
-          <div role="tablist" aria-label="Result" onKeyDown={onKey} className="-ml-2.5 flex overflow-x-auto [scrollbar-width:none] sm:-ml-3.5">
+      {/* From 64 rem the tabs lie in the page header, beside the logo, and leave the height to the proof. */}
+      <div className="sticky top-0 z-30 border-b border-line bg-sheet lg:pointer-events-none lg:-mt-16 lg:border-transparent lg:bg-transparent short:-mt-14">
+        <div className="wrap flex items-center">
+          <div role="tablist" aria-label="Result" onKeyDown={onKey} className="-ml-2.5 flex overflow-x-auto [scrollbar-width:none] sm:-ml-3.5 lg:pointer-events-auto lg:ml-[7.6rem]">
             {TABS.map(([t, label]) => (
               <button key={t} id={`tab-${t}`} role="tab" type="button" aria-selected={tab === t} aria-controls="result-panel" tabIndex={tab === t ? 0 : -1} onClick={() => go(t)}
-                className={`relative min-h-12 whitespace-nowrap px-2.5 text-[1.05rem] font-[640] focus-visible:-outline-offset-2 sm:px-3.5 sm:text-[1.12rem] ${tab === t ? 'text-ink' : 'text-soft hover:text-stamp'}`}>
-                {label}{tab === t && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-1 bg-stamp sm:inset-x-3.5" />}
+                className={`relative flex min-h-12 items-center gap-2 whitespace-nowrap px-2.5 text-[1.05rem] font-[640] focus-visible:-outline-offset-2 sm:px-3.5 sm:text-[1.12rem] lg:min-h-[calc(4rem-1px)] lg:focus-visible:outline-white short:min-h-[calc(3.5rem-1px)] ${tab === t ? 'text-ink lg:text-white' : 'text-soft hover:text-press lg:text-desk-soft lg:hover:text-white'}`}>
+                {label}{t === 'verdict' && tab !== t && <span aria-hidden className={`flex items-center gap-1 rounded-[4px] py-px pl-1 pr-1.5 text-[0.95rem] font-[700] max-sm:hidden lg:bg-white ${text}`}><Icon size={16} strokeWidth={2.4} />{VERDICT_LABEL[verdict]}</span>}
+                {tab === t && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-1 bg-press sm:inset-x-3.5 lg:bg-white" />}
               </button>
             ))}
           </div>
-          {tab === 'verdict' ? note && <p className="hidden text-[0.95rem] text-soft xl:block">{note}</p>
-            : <p className={`heading hidden shrink-0 items-center gap-1.5 text-[1.35rem] sm:flex ${text}`}><Icon size={22} strokeWidth={2.4} aria-hidden />{VERDICT_LABEL[verdict]}</p>}
         </div>
       </div>
-      {tab === 'verdict' && note && <p className="wrap pt-3 text-[0.95rem] text-soft xl:hidden">{note}</p>}
+      {tab === 'verdict' && note && <p className="wrap pt-3 text-[0.95rem] text-soft">{note}</p>}
       {a.status === 'partial' && (
         <div className="bg-gap-tint">
           <div className="wrap flex flex-wrap items-center gap-3 py-3">

@@ -44,7 +44,7 @@ export function Stroke({ status, share }: { status: Status; share?: number }) {
   return (
     <span aria-hidden className="chisel relative block h-full overflow-hidden">
       {proven < 1 && <span className={`hatch absolute inset-y-0 right-0 ${LOOK[status].text} ${LOOK[status].tint}`} style={{ left: `${proven * 100}%` }} />}
-      <span className="absolute inset-y-0 left-0 bg-mark" style={{ width: `${proven * 100}%` }} />
+      <span className="ink-mark absolute inset-y-0 left-0" style={{ width: `${proven * 100}%` }} />
     </span>
   )
 }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { flushSync } from 'react-dom'
 import type { Analysis, Finding, Requirement, Status, VerdictCode } from './types'
 
 export const STATUS_LABEL: Record<Status, string> = {
@@ -35,12 +34,6 @@ export function byUrgency(a: Analysis): { requirement: Requirement; finding: Fin
       || URGENCY.indexOf(x.finding.status) - URGENCY.indexOf(y.finding.status) || x.i - y.i)
 }
 
-/** Fades from one view to the next where the browser can. Everywhere else the new view simply appears. */
-function show(change: () => void) {
-  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
-  document.startViewTransition(() => flushSync(change)).finished.catch(() => {}) // a newer change may skip this one
-}
-
 const currentRoute = () => location.hash.slice(1) || '/'
 const pageOf = (route: string) => route.split('/').slice(0, 3).join('/')
 
@@ -59,7 +52,7 @@ export function useRoute(): string {
       const next = currentRoute()
       if (pageOf(next) !== page) scrollTo(0, 0)
       page = pageOf(next)
-      show(() => setRoute(next))
+      setRoute(next)
     }
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
@@ -92,3 +85,15 @@ export function remember(a: Analysis) {
   writeRecent([item, ...readRecent().filter((r) => r.id !== a.id)])
 }
 export const forget = (id: string) => writeRecent(readRecent().filter((r) => r.id !== id))
+
+/** True when something that normally takes a moment has kept the visitor waiting for four seconds. */
+export function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setLate(true), 4000)
+    return () => { clearTimeout(timer); setLate(false) }
+  }, [waiting])
+  return late
+}
+export const LATE = 'Still waiting for the server. After a quiet spell it needs about a minute to start.'

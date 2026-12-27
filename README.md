@@ -47,10 +47,11 @@ Many products help you *find* tenders. BidProof checks whether *your documents a
 One idea runs through every screen: **follow the line** from the tender's words to the business's paper, through the rule, to the decision. The [design system](docs/DESIGN.md) explains it.
 
 - **A clause is one stroke of a highlighter.** It is yellow as far as the proof reaches and hatched where proof is missing. Where a rule can measure a clause, such as turnover or a validity date, the stroke is drawn to scale. The home page, the verdict, the proof view and the PDF dossier all use it.
-- **The answer comes first**, with the biggest obstacle and the first thing to do. Below it, every clause is tied to the paper that proves it. The map can be filtered by result, and it folds long lists of proven clauses.
+- **The answer comes first**, with the biggest obstacle and the first thing to do. Below it, every clause is tied to the exact words that decided it. The map can be filtered by result, and it folds long lists of proven clauses.
 - **Each proof is one drawing.** The deciding words stand in large type, with the place on the real page below them. Lines run from those words to the point where the proof ends. The full page is one click away.
 - **Yellow only means proof.** It never marks a quotation that failed the check. Results always have an icon and words, never colour alone.
 - **You can see the agent work, and see it corrected.** The map fills in as real results arrive. When a rule overrules Gemini, its words are struck out but stay readable.
+- **It looks like the place where tenders are decided.** Papers lie on the green baize of an office table, marked with a highlighter, and the verdict is stamped. The materials are computed by a script in this repository, not stock pictures.
 - **It works by keyboard and on a phone.** Arrow keys move through the clauses, every clause has its own link, and animation is off for people who ask their system for less motion.
 
 ![Proof of clause 3.5: the tender's words, the certificate's words, and a stroke that ends 12 days short of the requirement](docs/images/proof.jpg)
@@ -74,7 +75,7 @@ For frontend work, run `npm run dev` in `frontend/` next to the backend and open
 
 ```bash
 uv run pytest      # in backend/, 116 tests, no network needed
-npm test           # in frontend/, 15 tests
+npm test           # in frontend/, 17 tests
 ```
 
 ## Try the samples
@@ -139,7 +140,7 @@ docker run -p 8000:8000 --env-file .env bidproof
 For Render's free plan, choose **New > Blueprint**, select this repository and enter `GEMINI_API_KEY` when asked. [`render.yaml`](render.yaml) sets everything else, including smaller upload limits to suit the plan's 512 MB of memory: 10 MB for each file and 12 files. Elsewhere the limits are 15 MB and 20 files.
 
 - Run one instance only. Running checks live in that process's memory.
-- Free Render services sleep after 15 idle minutes and take about a minute to wake. Stored checks are lost when that happens. The samples always work.
+- Free Render services sleep after 15 idle minutes and take about a minute to wake. The page says so while it waits, and continues by itself. Stored checks are lost when that happens. The samples always work.
 - Live runs are limited to 6 an hour per visitor and 40 a day in total to protect the Gemini quota. Change this with `LIVE_RUNS_PER_HOUR` and `LIVE_RUNS_PER_DAY`.
 
 ## Privacy
@@ -156,7 +157,7 @@ For Render's free plan, choose **New > Blueprint**, select this repository and e
 - Fixed rules cover common clauses: registrations, turnover, licences and their validity, past orders, deposits and declarations. Other clauses go to human review.
 - Certificates are read, not verified with the issuer. GSTIN check digits and the GSTIN to PAN match are checked offline.
 - Live speed depends on Gemini's free tier. Our live runs took from 15 seconds to a little over two minutes, with 7 to 12 model requests each. When the daily free quota is used up, only recorded samples run.
-- The interface was checked in Chrome, at seven widths from 360 to 1440 px. It has not been tested in other browsers, with a screen reader, or with real bidders.
+- The interface was checked in Chrome at eight widths from 360 to 1920 px, and in Firefox and WebKit, the engine of Safari, at laptop and phone size. It has not been tested on a real iPhone or Mac, with a screen reader, or with real bidders.
 - BidProof supports a decision. It is not legal advice and does not decide eligibility. The tender documents and the procuring authority prevail.
 
 ## Licence

@@ -38,16 +38,16 @@ export function AgentLog({ a }: { a: Analysis }) {
       </dl>
       {a.plan.length > 0 && (
         <details className="border-b border-line">
-          <summary className="flex min-h-12 cursor-pointer items-center font-[660] text-stamp hover:underline">The plan Gemini wrote before it started</summary>
+          <summary className="flex min-h-12 cursor-pointer items-center font-[660] text-press hover:underline">The plan Gemini wrote before it started</summary>
           <ol className="list-decimal space-y-1 pb-5 pl-6">{a.plan.map((s, i) => <li key={i}>{s.goal}</li>)}</ol>
         </details>
       )}
       {stopped.length > 0 && (
         <label className="mt-4 flex min-h-11 w-fit cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} className="size-5 accent-stamp" />Only where a rule stepped in
+          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} className="size-5 accent-press" />Only where a rule stepped in
         </label>
       )}
-      <div aria-hidden className="on-desk mt-3 hidden grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.25fr)] gap-x-5 rounded-t-sheet px-4 py-2.5 font-[700] md:grid"><span /><span>Gemini says</span><span>The tools and rules answer</span></div>
+      <div aria-hidden className="mt-3 hidden bg-ink text-white grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.25fr)] gap-x-5 rounded-t-sheet px-4 py-2.5 font-[700] md:grid"><span /><span>Gemini says</span><span>The tools and rules answer</span></div>
       <ol className="sheet divide-y divide-line shadow-slip md:rounded-t-none">
         {(only ? stopped : a.trace).map((e) => {
           const { gemini, answer } = voices(e)

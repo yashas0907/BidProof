@@ -21,14 +21,18 @@ export function Verdict({ a, fresh, heading, onOpen, onPlan }: { a: Analysis; fr
   const other = r.verdict === 'BID' ? [] : r.reasons.filter((x) => !rows.some((o) => x.includes(o.requirement.title)))
   return (
     <>
-      <section className="wrap grid gap-x-16 gap-y-8 pb-10 pt-8 lg:grid-cols-[minmax(0,1fr)_27rem] lg:pt-10" aria-labelledby="verdict">
+      <section className="wrap grid gap-x-16 gap-y-8 pb-10 pt-6 lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_1fr] lg:pt-7 short:pb-7 short:pt-4" aria-labelledby="verdict">
         <div>
-          <h1 id="verdict" ref={heading} tabIndex={-1} className={`display -ml-1 outline-none ${VERDICT_LOOK[r.verdict].text} ${fresh ? 'stroke' : ''} ${r.verdict === 'NEEDS_HUMAN_REVIEW' ? 'leading-[0.86] text-[clamp(4.4rem,10vw,9rem)]' : 'text-[clamp(6.4rem,15vw,13.5rem)]'}`}>{VERDICT_LABEL[r.verdict]}</h1>
+          <h1 id="verdict" ref={heading} tabIndex={-1} className={`display stamped -ml-1 outline-none ${VERDICT_LOOK[r.verdict].text} ${fresh ? 'stroke' : ''} ${r.verdict === 'NEEDS_HUMAN_REVIEW' ? 'leading-[0.86] text-[clamp(4.4rem,10vw,9rem)]' : 'text-[clamp(6.4rem,15vw,13.5rem)]'}`}>{VERDICT_LABEL[r.verdict]}</h1>
           <p className="mt-4 max-w-[60ch] text-[1.45rem] leading-snug">{r.headline}.{due && left !== undefined && left >= 0 && <> Bids close <strong className="whitespace-nowrap font-[680]">{formatDay(due.day)}</strong>, <span className="whitespace-nowrap">{plural(left, 'day')} left.</span></>}</p>
           {other.map((x) => <p key={x} className="mt-3 flex gap-2.5 text-lg"><CircleAlert size={22} className="mt-0.5 shrink-0 text-bad" aria-hidden />{x}</p>)}
           {r.mandatory_total > 0 && <Tally a={a} onOpen={onOpen} />}
         </div>
         <Next a={a} onOpen={onOpen} onPlan={onPlan} />
+        <div className="flex w-full max-w-[23rem] items-end gap-2">
+          <ExportButton id={a.id} kind="pdf" label="Dossier (PDF)" />
+          <ExportButton id={a.id} kind="csv" label="Matrix (CSV)" />
+        </div>
       </section>
       <section className="on-desk py-10 lg:py-14" aria-labelledby="matrix">
         <div className="wrap">
@@ -56,7 +60,7 @@ function Tally({ a, onOpen }: { a: Analysis; onOpen: (id: string) => void }) {
             <button type="button" onClick={() => onOpen(x.id)} title={`${x.title}: ${STATUS_LABEL[f?.status ?? 'pending']}`} aria-label={`Clause ${clauseNo(x)}, ${x.title}: ${STATUS_LABEL[f?.status ?? 'pending']}`}
               className="group flex min-h-11 w-full flex-col justify-center py-1.5 text-left">
               <span className="block h-6 w-full transition-transform group-hover:-translate-y-0.5"><Stroke status={f?.status ?? 'pending'} share={reach(f?.measure)} /></span>
-              {few && <span className="mt-1 text-[0.95rem] leading-none text-soft group-hover:text-stamp group-hover:underline">{clauseNo(x)}</span>}
+              {few && <span className="mt-1 text-[0.95rem] leading-none text-soft group-hover:text-press group-hover:underline">{clauseNo(x)}</span>}
             </button>
           </li>
         ))}
@@ -72,29 +76,23 @@ function Next({ a, onOpen, onPlan }: { a: Analysis; onOpen: (id: string) => void
   const top = byUrgency(a).find((x) => x.requirement.mandatory && x.finding.status !== 'supported')
   const step = a.actions.find((x) => x.kind !== 'prepare') ?? a.actions.find((x) => !x.requirement_id) ?? a.actions[0]
   return (
-    <div className="self-start">
-      <aside className="on-desk rounded-sheet p-5 sm:p-6" aria-labelledby="first-step">
+      <aside className="sheet self-start p-5 shadow-slip sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-labelledby="first-step">
         {top && a.readiness!.verdict !== 'BID' && (
-          <div className="mb-5 border-b border-desk-line pb-5">
+          <div className="mb-5 border-b border-line pb-5">
             <h2 className="font-[700]">{OBSTACLE[a.readiness!.verdict]}</h2>
             <p className="mt-1.5 text-[1.3rem] leading-snug">{top.finding.explanation || `${top.requirement.title} was not assessed.`}</p>
-            <button type="button" onClick={() => onOpen(top.requirement.id)} className="btn btn-ghost mt-3.5">See the proof<ArrowRight size={18} aria-hidden /></button>
+            <button type="button" onClick={() => onOpen(top.requirement.id)} className="btn btn-quiet mt-3.5">See the proof<ArrowRight size={18} aria-hidden /></button>
           </div>
         )}
         <h2 id="first-step" className="font-[700]">{step ? 'Do this first' : a.readiness!.verdict === 'BID' ? 'Nothing is left to do' : 'Settle the points in the list first'}</h2>
         {step && (
           <>
             <p className="mt-1.5 text-[1.3rem] leading-snug">{step.title}</p>
-            {step.due && <p className="mt-1 text-desk-soft">By <strong className="text-white">{formatDay(step.due)}</strong>, {plural(Math.max(0, daysBetween(a.as_of, step.due)), 'day')} left</p>}
-            <button type="button" onClick={onPlan} className="btn btn-light mt-3.5">{a.actions.length > 2 ? `See all ${a.actions.length} steps` : a.actions.length === 2 ? 'See both steps' : 'Open the action plan'}<ArrowRight size={18} aria-hidden /></button>
+            {step.due && <p className="mt-1 text-soft">By <strong className="text-ink">{formatDay(step.due)}</strong>, {plural(Math.max(0, daysBetween(a.as_of, step.due)), 'day')} left</p>}
+            <button type="button" onClick={onPlan} className="btn btn-primary mt-3.5">{a.actions.length > 2 ? `See all ${a.actions.length} steps` : a.actions.length === 2 ? 'See both steps' : 'Open the action plan'}<ArrowRight size={18} aria-hidden /></button>
           </>
         )}
       </aside>
-      <div className="mt-3 flex gap-2">
-        <ExportButton id={a.id} kind="pdf" label="Dossier (PDF)" />
-        <ExportButton id={a.id} kind="csv" label="Matrix (CSV)" />
-      </div>
-    </div>
   )
 }
 

@@ -20,15 +20,15 @@ from ..schemas import Analysis, Citation, Measure, Status, Verdict
 
 DISCLAIMER = ("Decision support only. This is not legal advice or an official eligibility decision. The tender documents and the "
               "procuring authority prevail.")
-# The same colours as the app: ink blue for the frame, yellow only for verified quotations, and one colour for each result.
+# The same colours as the app: baize green for the frame, yellow only for verified quotations, and one colour for each result.
 STATUS = {Status.SUPPORTED: ("Supported", "#12653D"), Status.NOT_MET: ("Not met", "#B3231C"),
-          Status.MISSING: ("Evidence missing", "#8A4500"), Status.REVIEW: ("Needs review", "#5B3FA6"),
-          Status.PENDING: ("Not assessed", "#4B5370")}
+          Status.MISSING: ("Evidence missing", "#8A4500"), Status.REVIEW: ("Needs review", "#7A2A6C"),
+          Status.PENDING: ("Not assessed", "#55514A")}
 VERDICT = {Verdict.BID: ("BID", "#12653D"), Verdict.DONT_BID: ("DON'T BID", "#B3231C"),
-           Verdict.REVIEW: ("NEEDS HUMAN REVIEW", "#5B3FA6")}
+           Verdict.REVIEW: ("NEEDS HUMAN REVIEW", "#7A2A6C")}
 BASIS = {"rule": "Rule check", "rule_and_ai": "Rule check, with AI judging relevance", "ai": "AI suggestion, not confirmed by a rule", "none": "-"}
-INK, MUTED, LINE = colors.HexColor("#10193A"), colors.HexColor("#4B5370"), colors.HexColor("#D8D6CA")
-DESK, MARK = colors.HexColor("#14246B"), colors.HexColor("#FFE433")
+INK, MUTED, LINE = colors.HexColor("#1A1916"), colors.HexColor("#55514A"), colors.HexColor("#D3D0C5")
+DESK, MARK = colors.HexColor("#173A2D"), colors.HexColor("#FFE433")
 WIDTH = 174 * mm
 
 _FONTS = Path(__file__).parent / "fonts"
@@ -165,7 +165,7 @@ def to_pdf(a: Analysis) -> bytes:
 
     def quote(c: Citation) -> str:
         """Yellow is a promise that the words were found on that page, so any other quotation goes without it."""
-        words, source = clean(" ".join(c.quote.split())), f"<font color='#4B5370'>{clean(_source(a, c))}</font>"
+        words, source = clean(" ".join(c.quote.split())), f"<font color='#55514A'>{clean(_source(a, c))}</font>"
         return f"<font backColor='#FFE433'>{words}</font> {source}" if c.verified else f"“{words}” {source}, not found word for word"
 
 

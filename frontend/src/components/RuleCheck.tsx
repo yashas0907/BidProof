@@ -19,10 +19,10 @@ export function Reach({ status, m, note }: { status: Status; m?: Measure | null;
   return (
     <figure>
       <div role={m ? 'img' : 'presentation'} aria-label={m ? `${m.have_text}. ${m.need_text}. ${m.gap_text}.` : undefined}>
-        <div aria-hidden className="relative h-12 lg:h-[3.4rem]">
+        <div aria-hidden className="relative h-12 lg:h-[3.4rem] short:h-12">
           <div className="absolute inset-0 [clip-path:polygon(0.35rem_0,100%_0,100%_100%,0_100%)]">
             {proven < 1 && <div className={`unroll hatch absolute inset-y-0 right-0 border-y-2 border-current bg-white/10 ${LOOK[status].lit}`} style={{ left: percent(proven), animationDelay: '560ms' }} />}
-            {proven > 0 && <div className="unroll absolute inset-y-0 left-0 bg-mark" style={{ width: percent(proven), animationDelay: '260ms' }} />}
+            {proven > 0 && <div className="unroll ink-mark absolute inset-y-0 left-0" style={{ width: percent(proven), animationDelay: '260ms' }} />}
           </div>
           {m && <span className={`absolute top-1/2 -translate-y-1/2 pr-3.5 text-[1.25rem] font-[680] text-ink ${inside}`} style={{ right: percent(1 - proven) }}>{m.have_text}</span>}
           {/* The ends of the lines. They stand still while the stroke is drawn. */}
@@ -54,7 +54,7 @@ export function Reach({ status, m, note }: { status: Status; m?: Measure | null;
 /** Where the stroke ends: the result, on the colour that only results may use. */
 export function Result({ status, children, className = '' }: { status: Status; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-sheet p-4 text-white sm:p-5 lg:rounded-tl-none ${LOOK[status].solid} ${className}`} aria-label="Result">
+    <section className={`rounded-sheet p-4 text-white shadow-sheet sm:p-5 lg:rounded-tl-none ${LOOK[status].solid} ${className}`} aria-label="Result">
       <p className="display flex items-center gap-2 text-[2.35rem]"><StatusIcon status={status} size={32} plain />{STATUS_LABEL[status]}</p>
       <div className="mt-2">{children}</div>
     </section>
@@ -65,7 +65,7 @@ export function Result({ status, children, className = '' }: { status: Status; c
 export function Claim({ says, overruled, status, className = '' }: { says: string; overruled: boolean; status: Status; className?: string }) {
   return (
     <section aria-label="Gemini’s reading">
-      <h3 className="text-desk-soft">Gemini’s reading{overruled && <>, <strong className={`font-[680] ${LOOK[status].lit}`}>overruled by the rule</strong></>}</h3>
+      <h2 className="text-desk-soft">Gemini’s reading{overruled && <>, <strong className={`font-[680] ${LOOK[status].lit}`}>overruled by the rule</strong></>}</h2>
       <p className={`leading-snug ${className}`}>
         <span data-tie="claim" className="inline-block h-[1em] w-px align-middle" />
         {overruled ? <del className="struck" style={{ '--strike': LINE[status], animationDelay: '980ms' } as React.CSSProperties}>{says}</del> : says}

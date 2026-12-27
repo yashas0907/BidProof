@@ -10,15 +10,24 @@ import type { Health } from './types'
 export function App() {
   const route = useRoute()
   const [health, setHealth] = useState<Health | null>(null)
-  useEffect(() => { getHealth().then(setHealth, () => setHealth(null)) }, [])
+  useEffect(() => {
+    getHealth().then(setHealth, () => setHealth(null))
+    let left = 0
+    const back = () => { // someone returns after a while: wake the server before they press anything
+      if (document.hidden) left = Date.now()
+      else if (left && Date.now() - left > 10 * 60_000) getHealth().then(setHealth, () => {})
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
   const analysis = route.match(/^\/a\/([\w-]+)(?:\/(\w+))?(?:\/([^/]+))?$/)
 
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-30 focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
-      <header className="on-desk">
-        <div className="wrap flex h-16 items-center justify-between gap-2">
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-40 focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
+      <header className={`on-desk ${analysis ? 'z-20 lg:sticky lg:top-0' : ''}`}>
+        <div className="wrap flex h-16 items-center justify-between gap-2 short:h-14">
           <a href="#/" className="heading flex min-h-11 items-center text-[1.75rem]" aria-label="BidProof home">
             Bid<span className="relative isolate ml-[3px] px-[5px] text-ink"><span aria-hidden className="chisel absolute inset-x-0 inset-y-[0.06em] -z-10 bg-mark" />Proof</span>
           </a>

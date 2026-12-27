@@ -39,13 +39,13 @@ export function Proof({ a, selected, onSelect, onPlan }: { a: Analysis; selected
     <button type="button" disabled={!to} onClick={() => to && onSelect(to.id)} aria-label={to ? `${label}: ${to.title}` : label} className="btn btn-ghost size-11 p-0">{icon}</button>
   )
   return (
-    <div className="on-desk pb-14 pt-3">
+    <div className="on-desk pb-14 pt-3 short:pt-1.5">
       <div className="wrap">
         <ul ref={strip} onKeyDown={onKey} className="-mx-2.5 flex gap-1 overflow-x-auto py-1 [scrollbar-width:none]" aria-label="Clauses">
           {rows.map(({ requirement: q, finding: g }) => {
             const active = q.id === r.id
             return (
-              <li key={q.id} className="min-w-[5.4rem] flex-1">
+              <li key={q.id} className="min-w-[5.9rem] flex-1">
                 <button type="button" id={`clause-${q.id}`} onClick={() => onSelect(q.id)} aria-pressed={active} tabIndex={active ? 0 : -1} title={q.title} aria-label={`Clause ${clauseNo(q)}, ${q.title}: ${STATUS_LABEL[g.status]}`}
                   className={`flex min-h-12 w-full flex-col justify-center rounded-control border px-2.5 py-1.5 leading-none transition-colors ${active ? 'border-white bg-white text-ink' : 'border-transparent text-white hover:border-desk-line hover:bg-white/10'}`}>
                   <span className="flex items-center justify-between gap-1.5 font-[700]"><span className="truncate">{clauseNo(q)}</span><StatusIcon status={g.status} size={16} plain={!active} /></span>
@@ -55,12 +55,10 @@ export function Proof({ a, selected, onSelect, onPlan }: { a: Analysis; selected
             )
           })}
         </ul>
-        <div className="mb-4 mt-3.5 flex items-start justify-between gap-6">
-          <div className="min-w-0">
-            <h2 className="heading text-[1.9rem] sm:text-[2.3rem]">{r.title}</h2>
-            <p className="mt-1 max-w-[80ch] text-[1.2rem] leading-snug">{f.explanation || 'This clause was not assessed.'}</p>
-          </div>
-          <div className="flex shrink-0 gap-2 pt-0.5">{step(before, 'Previous clause', <ArrowLeft size={19} aria-hidden />)}{step(after, 'Next clause', <ArrowRight size={19} aria-hidden />)}</div>
+        <div className="mb-4 mt-3.5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 short:mb-3 short:mt-1.5">
+          <h1 className="heading text-[1.9rem] sm:text-[2.3rem] short:text-[2rem]">{r.title}</h1>
+          <p className="mt-1 max-w-[80ch] text-[1.2rem] leading-snug max-sm:col-span-2 sm:col-start-1">{f.explanation || 'This clause was not assessed.'}</p>
+          <div className="col-start-2 row-start-1 flex gap-2 pt-0.5 sm:row-end-3">{step(before, 'Previous clause', <ArrowLeft size={19} aria-hidden />)}{step(after, 'Next clause', <ArrowRight size={19} aria-hidden />)}</div>
         </div>
         <Clause key={r.id} a={a} r={r} f={f} onPlan={onPlan} />
       </div>
@@ -78,12 +76,15 @@ function Clause({ a, r, f, onPlan }: { a: Analysis; r: Requirement; f: Finding; 
   const step = a.actions.find((x) => x.requirement_id === r.id)
   const closing = a.key_dates.find((k) => k.kind === 'bid_submission' && k.citation.verified)
   const shows = a.synthetic ? 'The business shows' : 'You show'
+  const beside = evidence.length > 0 && !f.overruled // under the tender's words there is room. A claim that is struck out stays above the gap that strikes it
 
   // Each line starts at quoted words, leaves its paper towards the middle, runs down, and lands where the proof ends.
   const down = (at: (name: string) => Spot | null, x: number, y: number) => {
     const gutter = at('gutter')
     const end = gutter && landing(at, gutter.x)
-    return gutter && end ? bend([[x, y], [gutter.x, y], [gutter.x, end.top - 14], [end.x, end.top - 14], [end.x, end.top + 1]]) : null
+    if (!gutter || !end) return null
+    const land = end.x >= gutter.x && end.x - gutter.x < 40 ? gutter.x : end.x // just short of the end it can run straight down, still on the proven part
+    return bend([[x, y], [gutter.x, y], [gutter.x, end.top - 14], [land, end.top - 14], [land, end.top + 1]])
   }
   const yellow = { color: LINE.supported, width: 6 }
   const ties: Tie[] = [
@@ -91,7 +92,7 @@ function Clause({ a, r, f, onPlan }: { a: Analysis; r: Requirement; f: Finding; 
     ...evidence.slice(0, 12).map((_, i): Tie => ({ ...yellow, id: `show-${i}`, delay: 200 + Math.min(i, 5) * 60, path: (at) => { const from = at(`show-${i}`); return from && down(at, from.left + 1, from.y) } })),
     { id: 'none', color: LINE.missing_evidence, width: 4, dashed: true, delay: 200, path: (at) => {
       const [gutter, from] = [at('gutter'), at('none')]
-      return gutter && from ? bend([[from.left, from.y], [gutter.x + 10, from.y]]) : null
+      return gutter && from ? bend([[from.left, from.y], [gutter.x + 5, from.y]]) : null
     } },
     ...(f.overruled ? [strikeOut(f.status)] : []),
   ]
@@ -99,20 +100,20 @@ function Clause({ a, r, f, onPlan }: { a: Analysis; r: Requirement; f: Finding; 
   return (
     <article className="relative isolate">
       <Ties ties={ties} />
-      <div className="grid items-start xl:grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)]">
-        <PageProof a={a} citations={asks} title={`Clause ${clauseNo(r)} asks for${r.mandatory ? '' : ', as desirable'}`} tie="ask" air={0.014} />
-        <div className="ml-9 h-6 w-[6px] bg-mark xl:hidden" aria-hidden />
-        <div data-tie="gutter" className="hidden self-stretch xl:block" aria-hidden />
-        <div>
+      <div className="grid items-start lg:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)]">
+        <div className={beside ? '' : 'lg:row-span-2'}><PageProof a={a} citations={asks} title={`Clause ${clauseNo(r)} asks for${r.mandatory ? '' : ', as desirable'}`} tie="ask" air={0.014} /></div>
+        <div className="ml-9 h-6 w-[6px] bg-mark lg:hidden" aria-hidden />
+        <div data-tie="gutter" className="hidden self-stretch lg:row-span-2 lg:block" aria-hidden />
+        <div className={beside ? 'lg:row-span-2' : ''}>
           {evidence.length > 0 ? <PageProof a={a} citations={evidence.map((e) => e.citation)} title={shows} tie="show" air={0.028} /> : <Nothing a={a} f={f} title={shows} />}
-          <div className="relative min-h-6">
-            <div className={`absolute inset-y-0 left-9 w-[6px] xl:hidden ${evidence.length ? 'bg-mark' : 'bg-gap-lit'}`} aria-hidden />
-            {f.ai_rationale && <div className={`pl-20 pt-4 max-xl:pb-9 ${f.overruled ? 'xl:pl-9' : 'xl:pl-1'}`}><Claim says={`“${f.ai_rationale}”`} overruled={f.overruled} status={f.status} className="mt-0.5 text-[1.25rem]" /></div>}
-          </div>
+        </div>
+        <div className={`relative min-h-6 lg:row-start-2 lg:min-h-0 ${beside ? 'lg:col-start-1' : 'lg:col-start-3'}`}>
+          <div className={`absolute inset-y-0 left-9 w-[6px] lg:hidden ${evidence.length ? 'bg-mark' : 'bg-gap-lit'}`} aria-hidden />
+          {f.ai_rationale && <div className={`pl-20 pt-4 max-lg:pb-9 short:pt-2.5 ${f.overruled ? 'lg:pl-9' : 'lg:pl-1'}`}><Claim says={`“${f.ai_rationale}”`} overruled={f.overruled} status={f.status} className="mt-0.5 text-[1.25rem] short:text-[1.15rem]" /></div>}
         </div>
       </div>
       {r.amends && <p className="mt-3 text-desk-soft">The corrigendum replaced the original wording of this clause.</p>}
-      <div className="grid gap-y-4 lg:grid-cols-[minmax(0,1fr)_19rem] xl:mt-9">
+      <div className="grid gap-y-4 lg:mt-9 lg:grid-cols-[minmax(0,1fr)_19rem] short:mt-6">
         <div>
           <Reach status={f.status} m={f.measure} note={
             <>
@@ -139,8 +140,8 @@ function Clause({ a, r, f, onPlan }: { a: Analysis; r: Requirement; f: Finding; 
 function Nothing({ a, f, title }: { a: Analysis; f: Finding; title: string }) {
   const papers = a.documents.filter((d) => d.role === 'vendor')
   return (
-    <section data-tie="none" className="flex min-h-48 flex-col justify-center rounded-sheet border-2 border-dashed border-gap-lit p-5" aria-label={title}>
-      <h3 className="text-[1.05rem] font-[700]">{title}</h3>
+    <section data-tie="none" className="flex min-h-48 flex-col justify-center rounded-sheet border-2 border-dashed border-gap-lit p-5 lg:min-h-40" aria-label={title}>
+      <h2 className="text-[1.05rem] font-[700]">{title}</h2>
       <p className="heading mt-1 text-[1.6rem]">Nothing in the upload proves this clause.</p>
       {f.searched_for.length > 0 && (
         <p className="mt-2 flex gap-2 text-desk-soft"><Search size={18} className="mt-0.5 shrink-0" aria-hidden />

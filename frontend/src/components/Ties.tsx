@@ -71,7 +71,7 @@ export function Ties({ ties }: { ties: Tie[] }) {
   }, [])
 
   const layer = (list: Tie[], place: string, ref?: typeof svg) => (
-    <svg ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 size-full overflow-visible ${place}`}>
+    <svg ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 size-full overflow-visible drop-shadow-[0_1.5px_1px_rgb(4_14_9/0.4)] ${place}`}>
       {list.map((t) => paths[t.id] && (
         <g key={t.id} className="transition-opacity duration-200" opacity={t.dim ? 0.16 : 1}>
           <path d={paths[t.id]} pathLength={t.dashed ? undefined : 1} fill="none" stroke={t.color} strokeWidth={t.width ?? 4}
